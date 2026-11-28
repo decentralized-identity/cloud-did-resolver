@@ -25,7 +25,10 @@ function capture(): { out: string[]; err: string[]; io: CliIo } {
   };
 }
 
-const ENV = { ETH_RPC_MAINNET_URL: "https://rpc.test/mainnet" };
+const ENV = {
+  ETH_RPC_MAINNET_BASE_URL: "https://rpc.test/mainnet",
+  ALCHEMY_API_KEY: "test-key",
+};
 
 // Every case here is offline: malformed and foreign identifiers are rejected
 // by did-resolver before the driver would touch the network.
@@ -105,30 +108,44 @@ describe(COMMAND, () => {
       }),
     ).toEqual({
       networks: [
-        { name: "mainnet", rpcUrl: "https://eth-mainnet.g.alchemy.com/v2/key" },
+        {
+          name: "mainnet",
+          // the key travels as a header, never in the URL
+          rpcUrl: "https://eth-mainnet.g.alchemy.com/v2",
+          rpcHeaders: { Authorization: "Bearer key" },
+        },
       ],
       timeoutMs: 3000,
     });
+    // a trailing slash or pasted whitespace must not change the endpoint
     expect(
       optionsFromEnv({
-        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2/",
-        ETH_RPC_MAINNET_URL: " https://rpc.test/legacy ",
+        ETH_RPC_MAINNET_BASE_URL: " https://eth-mainnet.g.alchemy.com/v2/ ",
+        ALCHEMY_API_KEY: " key\n",
       }),
     ).toEqual({
-      networks: [{ name: "mainnet", rpcUrl: "https://rpc.test/legacy" }],
+      networks: [
+        {
+          name: "mainnet",
+          rpcUrl: "https://eth-mainnet.g.alchemy.com/v2",
+          rpcHeaders: { Authorization: "Bearer key" },
+        },
+      ],
     });
+    // a complete endpoint URL is not read, and a URL without the key yields
+    // no endpoint: the command fails closed
+    expect(
+      optionsFromEnv({
+        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2",
+        ETH_RPC_MAINNET_URL: "https://rpc.test/v2/key",
+      }),
+    ).toEqual({ networks: [] });
   });
 
   it("exits 2 on a malformed environment value without resolving", async () => {
     for (const env of [{ ENS_TIMEOUT_MS: "soon" }]) {
       const c = capture();
-      expect(
-        await main(
-          ["did:ens:x"],
-          { ...{ ETH_RPC_MAINNET_URL: "https://rpc.test/mainnet" }, ...env },
-          c.io,
-        ),
-      ).toBe(2);
+      expect(await main(["did:ens:x"], { ...ENV, ...env }, c.io)).toBe(2);
       expect(c.err.join("")).toContain(Object.keys(env)[0]);
       expect(c.out).toEqual([]);
     }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Resolver } from "did-resolver";
-import { getResolver } from "../resolver.js";
+import { withProviders } from "../providers.js";
+import { getResolver, networksFromEnv } from "../resolver.js";
 
 const ADDRESS = "0xb9c5714089478a327f09197987f16f9e5d936e8a";
 const DID = `did:ethr:${ADDRESS}`;
@@ -84,22 +85,18 @@ describe("did:ethr DIF wrapper", () => {
   });
 });
 
-// Live check — opt in with ETHR_LIVE=1 plus a configured endpoint
-// (`ETH_RPC_MAINNET_URL=… pnpm run test:live`).
-describe.skipIf(!process.env.ETHR_LIVE || !process.env.ETH_RPC_MAINNET_URL)(
+// Live check — opt in with ETHR_LIVE=1 plus a configured mainnet endpoint:
+// ETH_RPC_MAINNET_BASE_URL and ALCHEMY_API_KEY in the environment
+// (`pnpm run test:live`). The key travels as a header, never in the URL.
+const liveMainnet = networksFromEnv(process.env).filter(
+  (network) => network.name === "mainnet",
+);
+describe.skipIf(!process.env.ETHR_LIVE || liveMainnet.length === 0)(
   "did:ethr live",
   () => {
     it("resolves the ThisDID canary on mainnet", async () => {
       const resolver = new Resolver(
-        getResolver({
-          networks: [
-            {
-              name: "mainnet",
-              chainId: 1,
-              rpcUrl: process.env.ETH_RPC_MAINNET_URL!,
-            },
-          ],
-        }),
+        getResolver({ networks: withProviders(liveMainnet) } as never),
       );
       const result = await resolver.resolve(DID);
       expect(result.didResolutionMetadata.error).toBeUndefined();

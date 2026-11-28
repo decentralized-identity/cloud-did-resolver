@@ -1,10 +1,13 @@
 /**
- * Alchemy RPC endpoints carry the API token in the URL path, so any string
- * that embeds one (ethers error messages, upstream failure text) is a secret.
- * Truncating right after the host keeps the provider identifiable while
- * guaranteeing a token never reaches a log line or a response body — ours from
- * the driver Workers, or a third-party provider's leaking through an upstream
+ * An Alchemy RPC URL can carry the API token in its path, so any string that
+ * embeds one (ethers error messages, upstream failure text) may be a secret.
+ * The driver Workers send their own token as an `Authorization` header and
+ * keep it out of the URL (`alchemyRpc` in driver-workers/runtime.ts), and no
+ * driver reads a complete URL from a secret; this scrub stays as a second
+ * guard, and for a third-party provider's URL leaking through an upstream
  * resolution result.
+ * Truncating right after the host keeps the provider identifiable while
+ * guaranteeing a token never reaches a log line or a response body.
  */
 const ALCHEMY_HOST = "alchemy.com";
 

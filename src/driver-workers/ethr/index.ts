@@ -1,15 +1,17 @@
 import type { ResolverRegistry } from "did-resolver";
 import { getResolver } from "@thisdid/ethr-did-resolver";
 import {
+  FetchRequest,
   JsonRpcProvider,
   type JsonRpcPayload,
   type JsonRpcResult,
 } from "ethers";
 import {
-  alchemyRpcUrl,
+  alchemyRpc,
   createDriverWorker,
   scrubAlchemy,
   scrubAlchemyDeep,
+  type RpcEndpoint,
 } from "../runtime";
 
 interface EthrEnv {
@@ -17,14 +19,12 @@ interface EthrEnv {
    *  only: those payloads carry the Ethereum address being resolved (call data,
    *  log topics), which resolution logs should not retain. Default off. */
   ETHR_RPC_TRACE?: string;
-  /** Public Alchemy base URLs (wrangler vars, trailing `/`); the token is the
-   *  ALCHEMY_API_KEY secret appended after it. The legacy full-URL secrets
-   *  remain as fallbacks until they are deleted. */
+  /** Public Alchemy URLs (wrangler vars); the token is the ALCHEMY_API_KEY
+   *  secret, sent as an `Authorization: Bearer` header and never in the URL.
+   *  A secret holding a complete URL is not read. */
   ETH_RPC_MAINNET_BASE_URL?: string;
   ETH_RPC_SEPOLIA_BASE_URL?: string;
   ALCHEMY_API_KEY?: string;
-  ETH_RPC_MAINNET_URL?: string;
-  ETH_RPC_SEPOLIA_URL?: string;
 }
 
 const MAX_LOG_VALUE_CHARS = 4000;
@@ -41,8 +41,9 @@ function logValue(value: unknown): unknown {
   }
 }
 
-/** ethers error messages embed the full request URL — scrub before rethrowing
- *  so the token cannot surface in any downstream log or metadata either. */
+/** ethers error messages embed the full request URL. The key is never in that
+ *  URL (it rides in a header), and the scrub stays as a second guard so that
+ *  nothing after the provider's host reaches a downstream log or metadata. */
 function scrubError(error: unknown): unknown {
   if (error instanceof Error) {
     error.message = scrubAlchemy(error.message);
@@ -51,14 +52,24 @@ function scrubError(error: unknown): unknown {
   return error;
 }
 
+/** The ethers connection for an endpoint: its URL, plus its headers when it
+ *  has any (the API key rides there, never in the URL). */
+function connection(rpc: RpcEndpoint): string | FetchRequest {
+  const headers = Object.entries(rpc.headers);
+  if (headers.length === 0) return rpc.url;
+  const request = new FetchRequest(rpc.url);
+  for (const [name, value] of headers) request.setHeader(name, value);
+  return request;
+}
+
 class LoggingJsonRpcProvider extends JsonRpcProvider {
   constructor(
-    url: string,
+    rpc: RpcEndpoint,
     chainId: number,
     private readonly networkLabel: string,
     private readonly trace: boolean = false,
   ) {
-    super(url, chainId);
+    super(connection(rpc), chainId);
   }
 
   override async _send(
@@ -120,20 +131,22 @@ const driver = createDriverWorker<EthrEnv>({
   cacheResolver: false,
   registry: (env) => {
     const trace = env.ETHR_RPC_TRACE === "1";
-    const mainnetUrl =
-      alchemyRpcUrl(env.ETH_RPC_MAINNET_BASE_URL, env.ALCHEMY_API_KEY) ??
-      env.ETH_RPC_MAINNET_URL;
-    const sepoliaUrl =
-      alchemyRpcUrl(env.ETH_RPC_SEPOLIA_BASE_URL, env.ALCHEMY_API_KEY) ??
-      env.ETH_RPC_SEPOLIA_URL;
+    const mainnet = alchemyRpc(
+      env.ETH_RPC_MAINNET_BASE_URL,
+      env.ALCHEMY_API_KEY,
+    );
+    const sepolia = alchemyRpc(
+      env.ETH_RPC_SEPOLIA_BASE_URL,
+      env.ALCHEMY_API_KEY,
+    );
     const networks = [
-      ...(mainnetUrl
+      ...(mainnet
         ? [
             {
               name: "mainnet",
               chainId: 1,
               provider: new LoggingJsonRpcProvider(
-                mainnetUrl,
+                mainnet,
                 1,
                 "mainnet",
                 trace,
@@ -141,13 +154,13 @@ const driver = createDriverWorker<EthrEnv>({
             },
           ]
         : []),
-      ...(sepoliaUrl
+      ...(sepolia
         ? [
             {
               name: "sepolia",
               chainId: 11155111,
               provider: new LoggingJsonRpcProvider(
-                sepoliaUrl,
+                sepolia,
                 11155111,
                 "sepolia",
                 trace,

@@ -39,11 +39,20 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
 export interface SolResolverOptions {
-  /** Cluster → JSON-RPC URL. Clusters without a URL fail closed. */
+  /** Cluster → JSON-RPC URL. Clusters without a URL fail closed. Send an API
+   *  key through `rpcHeaders` where the provider takes one: a key inside the
+   *  URL shows wherever the URL is logged. */
   rpcUrls?: {
     mainnet?: string;
     devnet?: string;
     testnet?: string;
+  };
+  /** Cluster → HTTP headers sent with every JSON-RPC request to that
+   *  cluster's URL, e.g. `{ Authorization: "Bearer <key>" }`. */
+  rpcHeaders?: {
+    mainnet?: Record<string, string>;
+    devnet?: Record<string, string>;
+    testnet?: Record<string, string>;
   };
   /** Per-request wall-clock bound. Default 6000 ms. */
   timeoutMs?: number;
@@ -482,6 +491,7 @@ function generativeState(authority: Uint8Array): AccountState {
 
 export function getResolver(options?: SolResolverOptions): ResolverRegistry {
   const rpcUrls = options?.rpcUrls ?? {};
+  const rpcHeaders = options?.rpcHeaders ?? {};
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   async function readBounded(response: Response): Promise<string | null> {
@@ -519,11 +529,12 @@ export function getResolver(options?: SolResolverOptions): ResolverRegistry {
 
   async function fetchAccounts(
     rpcUrl: string,
+    headers: Record<string, string>,
     addresses: string[],
   ): Promise<({ owner: string; data: Uint8Array } | null)[]> {
     const response = await fetch(rpcUrl, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: "sol-did-resolver",
@@ -616,10 +627,11 @@ export function getResolver(options?: SolResolverOptions): ResolverRegistry {
         legacyProgramId,
       );
 
-      const [modern, legacy] = await fetchAccounts(rpcUrl, [
-        base58Encode(modernPda),
-        base58Encode(legacyPda),
-      ]);
+      const [modern, legacy] = await fetchAccounts(
+        rpcUrl,
+        rpcHeaders[cluster as keyof typeof rpcHeaders] ?? {},
+        [base58Encode(modernPda), base58Encode(legacyPda)],
+      );
 
       // A DATA-BEARING account at a DID PDA owned by an unexpected program is
       // an integrity anomaly and fails closed. A zero-data account is normal:

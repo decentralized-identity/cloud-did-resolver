@@ -354,6 +354,7 @@ function generativeState(authority) {
 // ── resolver ────────────────────────────────────────────────────────────────
 export function getResolver(options) {
     const rpcUrls = options?.rpcUrls ?? {};
+    const rpcHeaders = options?.rpcHeaders ?? {};
     const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     async function readBounded(response) {
         if (Number(response.headers.get("content-length") ?? 0) > MAX_RESPONSE_BYTES) {
@@ -388,10 +389,10 @@ export function getResolver(options) {
         }
         return new TextDecoder().decode(bytes);
     }
-    async function fetchAccounts(rpcUrl, addresses) {
+    async function fetchAccounts(rpcUrl, headers, addresses) {
         const response = await fetch(rpcUrl, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { ...headers, "content-type": "application/json" },
             body: JSON.stringify({
                 jsonrpc: "2.0",
                 id: "sol-did-resolver",
@@ -460,10 +461,7 @@ export function getResolver(options) {
             const legacyProgramId = base58Decode(LEGACY_DID_SOL_PROGRAM);
             const modernPda = findProgramAddress([new TextEncoder().encode(MODERN_SEED), authority], programId);
             const legacyPda = findProgramAddress([authority, new TextEncoder().encode(LEGACY_SEED)], legacyProgramId);
-            const [modern, legacy] = await fetchAccounts(rpcUrl, [
-                base58Encode(modernPda),
-                base58Encode(legacyPda),
-            ]);
+            const [modern, legacy] = await fetchAccounts(rpcUrl, rpcHeaders[cluster] ?? {}, [base58Encode(modernPda), base58Encode(legacyPda)]);
             // A DATA-BEARING account at a DID PDA owned by an unexpected program is
             // an integrity anomaly and fails closed. A zero-data account is normal:
             // anyone can create a system-owned stub at any address by transferring

@@ -14,12 +14,13 @@
   "compatibility_date": "2024-12-18",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Alchemy network base URLs are public; the token is the ALCHEMY_API_KEY
-  // secret, appended after the trailing `/` at request-construction time:
+  // The Alchemy network URLs are public; the token is the
+  // ALCHEMY_API_KEY secret, sent to them as an "Authorization: Bearer"
+  // header and never in the URL:
   //   wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/polygonid/wrangler.jsonc
   // Locally: copy .dev.vars.example to .dev.vars. Unconfigured networks fail closed.
   "vars": {
-    "POLYGONID_RPC_POLYGON_MAIN_BASE_URL": "https://polygon-mainnet.g.alchemy.com/v2/",
-    "POLYGONID_RPC_POLYGON_AMOY_BASE_URL": "https://polygon-amoy.g.alchemy.com/v2/",
+    "POLYGONID_RPC_POLYGON_MAIN_BASE_URL": "https://polygon-mainnet.g.alchemy.com/v2",
+    "POLYGONID_RPC_POLYGON_AMOY_BASE_URL": "https://polygon-amoy.g.alchemy.com/v2",
   },
 }

@@ -13,14 +13,19 @@
  * ethers v6 uses `@noble/curves` and is already part of ThisDID's vetted
  * dependency set. Retired in favor of upstream if it migrates to ethers v6.
  */
-import { JsonRpcProvider } from "ethers";
+import { FetchRequest, JsonRpcProvider } from "ethers";
 import type { DIDResolutionResult, ResolverRegistry } from "did-resolver";
 
 export interface EnsNetworkConfig {
   /** Network name, e.g. `mainnet`. An empty network segment maps to `mainnet`. */
   name: string;
-  /** Full JSON-RPC endpoint URL (credentials included where required). */
+  /** JSON-RPC endpoint URL. Send an API key through `rpcHeaders` where the
+   *  provider takes one: a key inside the URL shows wherever the URL is
+   *  logged. */
   rpcUrl: string;
+  /** HTTP headers sent with every JSON-RPC request, e.g.
+   *  `{ Authorization: "Bearer <key>" }`. */
+  rpcHeaders?: Record<string, string>;
   /** EVM chain id. Defaults to 1 for `mainnet`. */
   chainId?: number;
 }
@@ -44,6 +49,18 @@ function errorResult(error: string, message?: string): DIDResolutionResult {
   };
 }
 
+/** The ethers connection for a network: its URL, plus its headers when it
+ *  has any. */
+function connection(
+  network: Pick<EnsNetworkConfig, "rpcUrl" | "rpcHeaders">,
+): string | FetchRequest {
+  const headers = Object.entries(network.rpcHeaders ?? {});
+  if (headers.length === 0) return network.rpcUrl;
+  const request = new FetchRequest(network.rpcUrl);
+  for (const [name, value] of headers) request.setHeader(name, value);
+  return request;
+}
+
 export function getResolver(options: EnsResolverOptions): ResolverRegistry {
   if (!options?.networks?.length) {
     throw new Error("ens resolver requires at least one configured network");
@@ -56,7 +73,11 @@ export function getResolver(options: EnsResolverOptions): ResolverRegistry {
     if (chainId === undefined) {
       throw new Error(`ens network ${network.name} requires a chainId`);
     }
-    networks.set(network.name, { ...network, chainId });
+    networks.set(network.name, {
+      ...network,
+      chainId,
+      rpcHeaders: network.rpcHeaders ?? {},
+    });
   }
 
   const ens = async (did: string): Promise<DIDResolutionResult> => {
@@ -81,7 +102,10 @@ export function getResolver(options: EnsResolverOptions): ResolverRegistry {
 
       // ethers providers retain request state; construct per resolution (the
       // Worker runtime also disables resolver caching for this driver).
-      const provider = new JsonRpcProvider(network.rpcUrl, network.chainId);
+      const provider = new JsonRpcProvider(
+        connection(network),
+        network.chainId,
+      );
       try {
         const work = (async () => {
           const ensResolver = await provider.getResolver(ensName);

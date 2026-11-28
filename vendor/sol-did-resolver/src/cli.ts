@@ -29,14 +29,12 @@ Options:
   --compact              single-line JSON (default: pretty-printed)
   -h, --help             show this help
 
-Environment (at least one cluster is required):
-  SOL_RPC_MAINNET_URL        complete JSON-RPC endpoint for mainnet-beta
-  SOL_RPC_DEVNET_URL         complete JSON-RPC endpoint for devnet
-  SOL_RPC_TESTNET_URL        complete JSON-RPC endpoint for testnet
-  SOL_RPC_MAINNET_BASE_URL   Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  SOL_RPC_DEVNET_BASE_URL    Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  SOL_RPC_TESTNET_BASE_URL   Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  ALCHEMY_API_KEY            appended to the *_BASE_URL variables
+Environment (at least one cluster is required, with ALCHEMY_API_KEY):
+  SOL_RPC_MAINNET_BASE_URL   Alchemy URL for mainnet-beta, without the key
+  SOL_RPC_DEVNET_BASE_URL    Alchemy URL for devnet, without the key
+  SOL_RPC_TESTNET_BASE_URL   Alchemy URL for testnet, without the key
+  ALCHEMY_API_KEY            sent to the *_BASE_URL endpoints as an
+                             "Authorization: Bearer" header, never in the URL
   SOL_TIMEOUT_MS             integer — per-request bound in ms (default 6000)
 
 Exit status: 0 resolved, 1 resolution error, 2 usage or configuration error.
@@ -77,34 +75,44 @@ export function envInteger(env: CliEnv, name: string): number | undefined {
 }
 
 /**
- * Compose an Alchemy RPC endpoint from a public base-URL variable (ends with
- * `/`) and the ALCHEMY_API_KEY secret, exactly as the ThisDID Worker does;
- * both halves must be present.
+ * The Alchemy endpoint for a public URL variable and the ALCHEMY_API_KEY
+ * secret, exactly as the ThisDID Worker composes it: the key is sent as an
+ * `Authorization: Bearer` header and is never part of the URL, so it cannot
+ * show wherever the URL is logged. Both halves must be present, and there is
+ * no variable for a complete URL with the key in it.
  */
-function alchemyRpcUrl(
+function alchemyRpc(
   base: string | undefined,
   key: string | undefined,
-): string | undefined {
+): { rpcUrl: string; rpcHeaders: Record<string, string> } | undefined {
   const trimmedBase = base?.trim();
   const trimmedKey = key?.trim();
   if (!trimmedBase || !trimmedKey) return undefined;
-  return trimmedBase.replace(/\/*$/, "/") + trimmedKey;
+  return {
+    rpcUrl: trimmedBase.replace(/\/+$/, ""),
+    rpcHeaders: { Authorization: `Bearer ${trimmedKey}` },
+  };
 }
 
 /** Map the documented environment variables onto `getResolver()` options. */
 export function optionsFromEnv(env: CliEnv): SolResolverOptions {
   const rpcUrls: NonNullable<SolResolverOptions["rpcUrls"]> = {};
+  const rpcHeaders: NonNullable<SolResolverOptions["rpcHeaders"]> = {};
   for (const [cluster, suffix] of [
     ["mainnet", "MAINNET"],
     ["devnet", "DEVNET"],
     ["testnet", "TESTNET"],
   ] as const) {
-    const url =
-      alchemyRpcUrl(env[`SOL_RPC_${suffix}_BASE_URL`], env.ALCHEMY_API_KEY) ??
-      env[`SOL_RPC_${suffix}_URL`]?.trim();
-    if (url) rpcUrls[cluster] = url;
+    const alchemy = alchemyRpc(
+      env[`SOL_RPC_${suffix}_BASE_URL`],
+      env.ALCHEMY_API_KEY,
+    );
+    if (!alchemy) continue;
+    rpcUrls[cluster] = alchemy.rpcUrl;
+    rpcHeaders[cluster] = alchemy.rpcHeaders;
   }
   const options: SolResolverOptions = { rpcUrls };
+  if (Object.keys(rpcHeaders).length > 0) options.rpcHeaders = rpcHeaders;
   const timeoutMs = envInteger(env, "SOL_TIMEOUT_MS");
   if (timeoutMs !== undefined) options.timeoutMs = timeoutMs;
   return options;
@@ -178,7 +186,7 @@ export async function main(
   }
   if (Object.keys(options.rpcUrls ?? {}).length === 0) {
     io.stderr(
-      `${COMMAND}: no cluster configured — set SOL_RPC_MAINNET_URL, SOL_RPC_DEVNET_URL and/or SOL_RPC_TESTNET_URL (or the *_BASE_URL + ALCHEMY_API_KEY pair)\n`,
+      `${COMMAND}: no cluster configured — set SOL_RPC_MAINNET_BASE_URL, SOL_RPC_DEVNET_BASE_URL and/or SOL_RPC_TESTNET_BASE_URL, and ALCHEMY_API_KEY\n`,
     );
     return 2;
   }

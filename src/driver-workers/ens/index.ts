@@ -1,19 +1,19 @@
 import type { ResolverRegistry } from "did-resolver";
 import { getResolver } from "@thisdid/ens-did-resolver";
-import { alchemyRpcUrl, createDriverWorker } from "../runtime";
+import { alchemyRpc, createDriverWorker } from "../runtime";
 
 /**
  * did:ens through the vendored `@thisdid/ens-did-resolver` wrapper over
  * veramolabs' ens-did-resolver. Follows the ethr driver's convention: the
- * Alchemy base URL is a public var and the token is the ALCHEMY_API_KEY
- * secret appended after it (legacy full-URL secret as fallback), and the
- * driver fails closed until one is configured.
+ * Alchemy URL is a public var and the token is the ALCHEMY_API_KEY secret,
+ * sent as an `Authorization: Bearer` header and never in the URL. The driver
+ * fails closed until both are configured; a secret holding a complete URL is
+ * not read.
  */
 
 interface EnsEnv {
   ETH_RPC_MAINNET_BASE_URL?: string;
   ALCHEMY_API_KEY?: string;
-  ETH_RPC_MAINNET_URL?: string;
 }
 
 export default createDriverWorker<EnsEnv>({
@@ -24,14 +24,12 @@ export default createDriverWorker<EnsEnv>({
   // constraint as the ethr driver) — never reuse the resolver.
   cacheResolver: false,
   registry: (env) => {
-    const rpcUrl =
-      alchemyRpcUrl(env.ETH_RPC_MAINNET_BASE_URL, env.ALCHEMY_API_KEY) ??
-      env.ETH_RPC_MAINNET_URL;
-    if (!rpcUrl) {
+    const rpc = alchemyRpc(env.ETH_RPC_MAINNET_BASE_URL, env.ALCHEMY_API_KEY);
+    if (!rpc) {
       throw new Error("ens driver is not configured");
     }
     return getResolver({
-      networks: [{ name: "mainnet", rpcUrl }],
+      networks: [{ name: "mainnet", rpcUrl: rpc.url, rpcHeaders: rpc.headers }],
     }) as unknown as ResolverRegistry;
   },
 });

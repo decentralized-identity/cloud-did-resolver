@@ -14,6 +14,7 @@
  * process.
  */
 import { Resolver, type DIDResolutionOptions } from "did-resolver";
+import { withProviders } from "./providers.js";
 import { getResolver, networksFromEnv } from "./resolver.js";
 
 export const COMMAND = "thisdid-resolve-ethr";
@@ -29,12 +30,11 @@ Options:
   --compact              single-line JSON (default: pretty-printed)
   -h, --help             show this help
 
-Environment (at least one network is required):
-  ETH_RPC_MAINNET_URL          complete JSON-RPC endpoint for Ethereum mainnet
-  ETH_RPC_SEPOLIA_URL          complete JSON-RPC endpoint for Sepolia
-  ETH_RPC_MAINNET_BASE_URL     Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  ETH_RPC_SEPOLIA_BASE_URL     Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  ALCHEMY_API_KEY              appended to the *_BASE_URL variables
+Environment (at least one network is required, with ALCHEMY_API_KEY):
+  ETH_RPC_MAINNET_BASE_URL     Alchemy URL for Ethereum mainnet, without the key
+  ETH_RPC_SEPOLIA_BASE_URL     Alchemy URL for Sepolia, without the key
+  ALCHEMY_API_KEY              sent to the *_BASE_URL endpoints as an
+                               "Authorization: Bearer" header, never in the URL
 
 Networks without an endpoint are not registered: a DID on one of them
 resolves to the unknownNetwork error rather than through a guessed public RPC.
@@ -119,14 +119,17 @@ export async function main(
   const networks = networksFromEnv(env);
   if (networks.length === 0) {
     io.stderr(
-      `${COMMAND}: no network configured — set ETH_RPC_MAINNET_URL and/or ETH_RPC_SEPOLIA_URL (or the *_BASE_URL + ALCHEMY_API_KEY pair)\n`,
+      `${COMMAND}: no network configured — set ETH_RPC_MAINNET_BASE_URL and/or ETH_RPC_SEPOLIA_BASE_URL, and ALCHEMY_API_KEY\n`,
     );
     return 2;
   }
 
   let result;
   try {
-    const resolver = new Resolver(getResolver({ networks }));
+    // A network whose key travels as a header needs a provider that sends it.
+    const resolver = new Resolver(
+      getResolver({ networks: withProviders(networks) } as never),
+    );
     result = await resolver.resolve(args.did, args.resolutionOptions);
   } catch (error) {
     // The driver reports its own failures as results; anything thrown is a

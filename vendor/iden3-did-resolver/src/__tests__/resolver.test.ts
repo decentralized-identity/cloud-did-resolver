@@ -66,6 +66,39 @@ describe("did:iden3 resolution (live Amoy captures)", () => {
     expect(result.didDocument).toEqual(REFERENCE_DOCUMENT);
   });
 
+  it("sends a network's rpcHeaders with every RPC request and keeps the URL as given", async () => {
+    const fetchMock = stubChain({ expectUrl: "https://amoy.rpc.test/v2" });
+    const result = await resolve(
+      AMOY_DID,
+      getResolver({
+        networks: {
+          "polygon:amoy": {
+            rpcUrl: "https://amoy.rpc.test/v2",
+            rpcHeaders: { Authorization: "Bearer secret-token" },
+          },
+        },
+      }),
+    );
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [input, init] of fetchMock.mock.calls) {
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer secret-token");
+      expect(headers.get("content-type")).toBe("application/json");
+      // the key travels in the header only
+      expect(String(input)).not.toContain("secret-token");
+      expect(String(init?.body)).not.toContain("secret-token");
+    }
+  });
+
+  it("sends no authorization header for a network without rpcHeaders", async () => {
+    const fetchMock = stubChain();
+    await resolve(AMOY_DID);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init?.headers).get("authorization")).toBeNull();
+    }
+  });
+
   it("treats an unpublished identity as published: false, never an error", async () => {
     stubChain({ stateError: "execution reverted: Identity does not exist" });
     const result = await resolve(AMOY_DID);

@@ -17,8 +17,10 @@
   "vars": {
     // FastNear's free public JSON-RPC (the official successor to the
     // deprecated rpc.*.near.org endpoints, which now aggressively throttle
-    // shared egress IPs — canary failures, 23 Aug 2026). A keyed provider URL
-    // should instead be set as a secret and these vars removed.
+    // shared egress IPs — canary failures, 23 Aug 2026). These URLs carry no
+    // key. A provider key never goes in a URL, in a var or in a secret:
+    // Cloudflare records the full URL of a Worker's outgoing request. A keyed
+    // provider needs header support in the driver first.
     "NEAR_RPC_MAINNET_URL": "https://free.rpc.fastnear.com",
     "NEAR_RPC_TESTNET_URL": "https://test.rpc.fastnear.com",
     // NEAR_REGISTRY_CONTRACT_MAINNET / NEAR_REGISTRY_CONTRACT_TESTNET are

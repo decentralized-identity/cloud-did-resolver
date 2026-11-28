@@ -100,29 +100,54 @@ describe(COMMAND, () => {
     expect(optionsFromEnv({})).toEqual({});
     expect(
       optionsFromEnv({
+        // a trailing slash must not change the endpoint
         IDEN3_RPC_POLYGON_MAIN_BASE_URL:
           "https://polygon-mainnet.g.alchemy.com/v2/",
         ALCHEMY_API_KEY: "key",
-        POLYGONID_RPC_POLYGON_AMOY_URL: "https://rpc.test/amoy",
+        // the POLYGONID_* names are aliases of the IDEN3_* ones
+        POLYGONID_RPC_POLYGON_AMOY_BASE_URL:
+          "https://polygon-amoy.g.alchemy.com/v2",
         IDEN3_TIMEOUT_MS: "7000",
       }),
     ).toEqual({
       networks: {
         "polygon:main": {
-          rpcUrl: "https://polygon-mainnet.g.alchemy.com/v2/key",
+          // the key travels as a header, never in the URL
+          rpcUrl: "https://polygon-mainnet.g.alchemy.com/v2",
+          rpcHeaders: { Authorization: "Bearer key" },
         },
-        "polygon:amoy": { rpcUrl: "https://rpc.test/amoy" },
+        "polygon:amoy": {
+          rpcUrl: "https://polygon-amoy.g.alchemy.com/v2",
+          rpcHeaders: { Authorization: "Bearer key" },
+        },
       },
       timeoutMs: 7000,
     });
+    // the IDEN3_* name wins over its POLYGONID_* alias
     expect(
       optionsFromEnv({
-        IDEN3_RPC_POLYGON_MAIN_URL: "https://rpc.test/iden3",
-        POLYGONID_RPC_POLYGON_MAIN_URL: "https://rpc.test/polygonid",
+        IDEN3_RPC_POLYGON_MAIN_BASE_URL: "https://rpc.test/iden3",
+        POLYGONID_RPC_POLYGON_MAIN_BASE_URL: "https://rpc.test/polygonid",
+        ALCHEMY_API_KEY: "key",
       }),
     ).toEqual({
-      networks: { "polygon:main": { rpcUrl: "https://rpc.test/iden3" } },
+      networks: {
+        "polygon:main": {
+          rpcUrl: "https://rpc.test/iden3",
+          rpcHeaders: { Authorization: "Bearer key" },
+        },
+      },
     });
+    // a complete endpoint URL is not read, and a URL without the key yields
+    // no endpoint: the network stays unconfigured
+    expect(
+      optionsFromEnv({
+        IDEN3_RPC_POLYGON_MAIN_URL: "https://rpc.test/v2/key",
+        POLYGONID_RPC_POLYGON_MAIN_URL: "https://rpc.test/v2/key",
+        IDEN3_RPC_POLYGON_AMOY_BASE_URL:
+          "https://polygon-amoy.g.alchemy.com/v2",
+      }),
+    ).toEqual({});
   });
 
   it("exits 2 on a malformed environment value without resolving", async () => {

@@ -16,9 +16,14 @@ both use.
 ```ts
 import { Resolver } from "did-resolver";
 import { getResolver, networksFromEnv } from "@thisdid/ethr-did-resolver";
+import { withProviders } from "@thisdid/ethr-did-resolver/providers";
 
-// From the ThisDID variable convention …
-const resolver = new Resolver(getResolver({ networks: networksFromEnv(process.env) }));
+// From the ThisDID variable convention. An Alchemy key travels as a header
+// (`rpcHeaders`), never in the URL; `withProviders()` gives such a network an
+// ethers provider that sends it, because the core takes a URL or a provider.
+const resolver = new Resolver(
+  getResolver({ networks: withProviders(networksFromEnv(process.env)) }),
+);
 // … or with the core's own options (rpcUrl, or a pre-built ethers provider).
 const explicit = new Resolver(
   getResolver({ networks: [{ name: "mainnet", chainId: 1, rpcUrl: "https://…" }] }),
@@ -36,9 +41,14 @@ needs nothing but Node 20+ and an RPC endpoint — no resolver service, no
 Worker:
 
 ```sh
-ETH_RPC_MAINNET_URL=https://… npx thisdid-resolve-ethr did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a
+ETH_RPC_MAINNET_BASE_URL=https://eth-mainnet.g.alchemy.com/v2 \
+ALCHEMY_API_KEY="$(cat ~/.config/alchemy/key)" \
+  npx thisdid-resolve-ethr did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a
 # from a checkout: node lib/bin.js <did>
 ```
+
+The key is read from a file at the moment of use: it is never typed on the
+command line and never part of a URL.
 
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
@@ -50,13 +60,12 @@ names, so the same `.dev.vars` or secret set serves both:
 
 | Variable                   | Effect                                                   |
 | -------------------------- | -------------------------------------------------------- |
-| `ETH_RPC_MAINNET_URL`      | complete JSON-RPC endpoint for Ethereum mainnet          |
-| `ETH_RPC_SEPOLIA_URL`      | complete JSON-RPC endpoint for Sepolia                   |
-| `ETH_RPC_MAINNET_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `ETH_RPC_SEPOLIA_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `ALCHEMY_API_KEY`          | appended to the `*_BASE_URL` variables                   |
+| `ETH_RPC_MAINNET_BASE_URL` | Alchemy URL for Ethereum mainnet, without the key        |
+| `ETH_RPC_SEPOLIA_BASE_URL` | Alchemy URL for Sepolia, without the key                 |
+| `ALCHEMY_API_KEY`          | sent to the `*_BASE_URL` endpoints as an `Authorization: Bearer` header, never in the URL |
 
-At least one network must be configured, or the command exits 2.
+At least one network and the key must be configured, or the command exits 2.
+There is no variable for a complete URL with the key in it.
 
 ## Development
 
@@ -64,7 +73,7 @@ At least one network must be configured, or the command exits 2.
 pnpm install
 pnpm run build      # tsc → lib/
 pnpm test           # offline: a quiet in-memory provider stands in for the chain
-pnpm run test:live  # + one mainnet resolution (ETHR_LIVE=1 ETH_RPC_MAINNET_URL=…)
+pnpm run test:live  # + one mainnet resolution (needs ETH_RPC_MAINNET_BASE_URL and ALCHEMY_API_KEY)
 ```
 
 The fork must be built first (`pnpm -r run build` in

@@ -29,10 +29,10 @@ Options:
   --compact              single-line JSON (default: pretty-printed)
   -h, --help             show this help
 
-Environment (the mainnet endpoint is required):
-  ETH_RPC_MAINNET_URL        complete JSON-RPC endpoint for Ethereum mainnet
-  ETH_RPC_MAINNET_BASE_URL   Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  ALCHEMY_API_KEY            appended to ETH_RPC_MAINNET_BASE_URL
+Environment (the mainnet endpoint is required, both halves of it):
+  ETH_RPC_MAINNET_BASE_URL   Alchemy URL for Ethereum mainnet, without the key
+  ALCHEMY_API_KEY            sent to ETH_RPC_MAINNET_BASE_URL as an
+                             "Authorization: Bearer" header, never in the URL
   ENS_TIMEOUT_MS             integer — per-request bound in ms
 
 Exit status: 0 resolved, 1 resolution error, 2 usage or configuration error.
@@ -73,27 +73,30 @@ export function envInteger(env: CliEnv, name: string): number | undefined {
 }
 
 /**
- * Compose an Alchemy RPC endpoint from a public base-URL variable (ends with
- * `/`) and the ALCHEMY_API_KEY secret, exactly as the ThisDID Worker does;
- * both halves must be present.
+ * The Alchemy endpoint for a public URL variable and the ALCHEMY_API_KEY
+ * secret, exactly as the ThisDID Worker composes it: the key is sent as an
+ * `Authorization: Bearer` header and is never part of the URL, so it cannot
+ * show wherever the URL is logged. Both halves must be present, and there is
+ * no variable for a complete URL with the key in it.
  */
-function alchemyRpcUrl(
+function alchemyRpc(
   base: string | undefined,
   key: string | undefined,
-): string | undefined {
+): { rpcUrl: string; rpcHeaders: Record<string, string> } | undefined {
   const trimmedBase = base?.trim();
   const trimmedKey = key?.trim();
   if (!trimmedBase || !trimmedKey) return undefined;
-  return trimmedBase.replace(/\/*$/, "/") + trimmedKey;
+  return {
+    rpcUrl: trimmedBase.replace(/\/+$/, ""),
+    rpcHeaders: { Authorization: `Bearer ${trimmedKey}` },
+  };
 }
 
 /** Map the documented environment variables onto `getResolver()` options. */
 export function optionsFromEnv(env: CliEnv): EnsResolverOptions {
-  const rpcUrl =
-    alchemyRpcUrl(env.ETH_RPC_MAINNET_BASE_URL, env.ALCHEMY_API_KEY) ??
-    env.ETH_RPC_MAINNET_URL?.trim();
+  const alchemy = alchemyRpc(env.ETH_RPC_MAINNET_BASE_URL, env.ALCHEMY_API_KEY);
   const options: EnsResolverOptions = {
-    networks: rpcUrl ? [{ name: "mainnet", rpcUrl }] : [],
+    networks: alchemy ? [{ name: "mainnet", ...alchemy }] : [],
   };
   const timeoutMs = envInteger(env, "ENS_TIMEOUT_MS");
   if (timeoutMs !== undefined) options.timeoutMs = timeoutMs;
@@ -168,7 +171,7 @@ export async function main(
   }
   if (options.networks.length === 0) {
     io.stderr(
-      `${COMMAND}: no network configured — set ETH_RPC_MAINNET_URL (or ETH_RPC_MAINNET_BASE_URL + ALCHEMY_API_KEY)\n`,
+      `${COMMAND}: no network configured — set ETH_RPC_MAINNET_BASE_URL and ALCHEMY_API_KEY\n`,
     );
     return 2;
   }

@@ -9,7 +9,9 @@ import { createDriverWorker } from "../runtime";
  */
 
 interface NearEnv {
-  /** NEAR JSON-RPC endpoints. Public endpoints are plain vars; keyed provider URLs belong in secrets. */
+  /** NEAR JSON-RPC endpoints: public, keyless URLs as plain vars. A provider
+   *  key never goes in a URL (Cloudflare records a Worker's outgoing URLs); a
+   *  keyed provider needs header support in this driver first. */
   NEAR_RPC_MAINNET_URL?: string;
   NEAR_RPC_TESTNET_URL?: string;
   /** Optional DID registry contract accounts for base58 identifiers. */

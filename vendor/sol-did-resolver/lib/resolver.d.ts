@@ -29,11 +29,20 @@
  */
 import type { ResolverRegistry } from "did-resolver";
 export interface SolResolverOptions {
-    /** Cluster → JSON-RPC URL. Clusters without a URL fail closed. */
+    /** Cluster → JSON-RPC URL. Clusters without a URL fail closed. Send an API
+     *  key through `rpcHeaders` where the provider takes one: a key inside the
+     *  URL shows wherever the URL is logged. */
     rpcUrls?: {
         mainnet?: string;
         devnet?: string;
         testnet?: string;
+    };
+    /** Cluster → HTTP headers sent with every JSON-RPC request to that
+     *  cluster's URL, e.g. `{ Authorization: "Bearer <key>" }`. */
+    rpcHeaders?: {
+        mainnet?: Record<string, string>;
+        devnet?: Record<string, string>;
+        testnet?: Record<string, string>;
     };
     /** Per-request wall-clock bound. Default 6000 ms. */
     timeoutMs?: number;

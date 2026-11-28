@@ -21,7 +21,9 @@ resolution semantics over plain Solana JSON-RPC (`getMultipleAccounts`), with no
 
 Supported networks: `mainnet` (default), `devnet`, `testnet` — cluster-scoped RPC URLs are
 injected via `getResolver({ rpcUrls })` (the ThisDID worker feeds `SOL_RPC_{MAINNET,DEVNET,
-TESTNET}_URL` secrets, e.g. Alchemy).
+TESTNET}_URL` secrets, e.g. Alchemy). The optional `rpcHeaders` map (same cluster keys) holds
+headers sent with every request to that cluster's URL, so an API key can travel as
+`Authorization: Bearer <key>` instead of inside the URL.
 
 ## Trust model and fail-closed behavior
 
@@ -45,9 +47,14 @@ The package ships a standalone resolver command, `thisdid-resolve-sol`, that
 needs nothing but Node 20+ — no resolver service, no Worker:
 
 ```sh
-SOL_RPC_MAINNET_URL=https://… npx thisdid-resolve-sol did:sol:ygGfLvAyuRymPNv2fJDK1ZMpdy59m8cV5dak6A8uHKa
+SOL_RPC_MAINNET_BASE_URL=https://solana-mainnet.g.alchemy.com/v2 \
+ALCHEMY_API_KEY="$(cat ~/.config/alchemy/key)" \
+  npx thisdid-resolve-sol did:sol:ygGfLvAyuRymPNv2fJDK1ZMpdy59m8cV5dak6A8uHKa
 # from a checkout: node lib/bin.js <did>
 ```
+
+The key is read from a file at the moment of use: it is never typed on the
+command line and never part of a URL.
 
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
@@ -59,14 +66,11 @@ Worker uses, so one `.dev.vars` file drives both:
 
 | Variable | Effect |
 | --- | --- |
-| `SOL_RPC_MAINNET_URL` | complete JSON-RPC endpoint for mainnet-beta (`rpcUrls.mainnet`) |
-| `SOL_RPC_DEVNET_URL` | complete JSON-RPC endpoint for devnet (`rpcUrls.devnet`) |
-| `SOL_RPC_TESTNET_URL` | complete JSON-RPC endpoint for testnet (`rpcUrls.testnet`) |
-| `SOL_RPC_{MAINNET,DEVNET,TESTNET}_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `ALCHEMY_API_KEY` | appended to the `*_BASE_URL` variables |
+| `SOL_RPC_{MAINNET,DEVNET,TESTNET}_BASE_URL` | Alchemy URL for the cluster, without the key (`rpcUrls` + `rpcHeaders`) |
+| `ALCHEMY_API_KEY` | sent to the `*_BASE_URL` endpoints as an `Authorization: Bearer` header, never in the URL |
 | `SOL_TIMEOUT_MS` | per-request bound in ms (`timeoutMs`, default 6000) |
 
-At least one cluster must be configured, or the command exits 2; a DID on an unconfigured cluster reports `notConfigured`.
+At least one cluster and the key must be configured, or the command exits 2; a DID on an unconfigured cluster reports `notConfigured`. There is no variable for a complete URL with the key in it.
 
 ## Test provenance
 

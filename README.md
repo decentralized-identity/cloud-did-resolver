@@ -525,8 +525,9 @@ node vendor/oyd-did-resolver/lib/bin.js did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE
 `npm run dev` already starts the Vite development server. Driver processes use ports 8791–8809
 with separate inspector ports, while clients test the complete routing path through the mother API
 on port 8787. For local ethr resolution, copy
-`src/driver-workers/ethr/.dev.vars.example` to `src/driver-workers/ethr/.dev.vars` and add the full
-Alchemy URLs.
+`src/driver-workers/ethr/.dev.vars.example` to `src/driver-workers/ethr/.dev.vars` and add the
+Alchemy API key. The drivers send it as an `Authorization: Bearer` header; it is never part of a
+URL.
 
 ### Build & deploy
 
@@ -682,46 +683,48 @@ The mother and probe Workers bind privately to all twenty-four driver services d
 respective `services` arrays. Per-driver configuration (each on that driver Worker's own config —
 `--config src/driver-workers/<method>/wrangler.jsonc`):
 
-| Driver                                      | Kind                             | Configuration                                                                                                                      |
-| ------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `ethr`                                      | **Secrets, per enabled network** | `ETH_RPC_MAINNET_URL`, `ETH_RPC_SEPOLIA_URL` (full keyed RPC URLs; only the unconfigured network fails closed)                     |
-| `ens`                                       | **Required secret**              | `ETH_RPC_MAINNET_URL` (its own copy — separate Worker, separate secret)                                                            |
-| `sol`                                       | **Secrets, per enabled cluster** | `SOL_RPC_MAINNET_URL`, `SOL_RPC_DEVNET_URL`, `SOL_RPC_TESTNET_URL` (only an unconfigured cluster fails closed `notConfigured`)     |
-| `iden3`                                     | **Secrets, per enabled network** | `IDEN3_RPC_POLYGON_MAIN_URL`, `IDEN3_RPC_POLYGON_AMOY_URL`                                                                         |
-| `polygonid`                                 | **Secrets, per enabled network** | `POLYGONID_RPC_POLYGON_MAIN_URL`, `POLYGONID_RPC_POLYGON_AMOY_URL`                                                                 |
-| `near`                                      | Vars with public defaults        | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public RPC committed; swap for a keyed secret if desired), optional registry vars |
-| `ebsi`                                      | Var with default                 | `EBSI_DID_REGISTRY` (pilot registry)                                                                                               |
-| `plc`                                       | Var with default                 | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                      |
-| `cheqd`                                     | Optional var                     | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                          |
-| `dns`                                       | Optional var                     | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                             |
-| `cid`                                       | Optional var                     | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                          |
-| `hedera`                                    | Optional vars                    | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                              |
-| `xrpl`                                      | Optional vars                    | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)              |
-| `iota`                                      | Optional vars                    | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)              |
-| `empe`                                      | Vars, per enabled network        | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)  |
-| `dht`                                       | Optional var                     | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)             |
-| `tz`                                        | Optional vars                    | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)            |
-| `ion`                                       | Optional var                     | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)   |
-| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk` | None                             | Deterministic or credential-free HTTPS — deploy and go                                                                             |
+| Driver                                      | Kind                                   | Configuration                                                                                                                                                                |
+| ------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ethr`                                      | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `ETH_RPC_MAINNET_BASE_URL`, `ETH_RPC_SEPOLIA_BASE_URL` vars (committed, key-free; only the unconfigured network fails closed)                      |
+| `ens`                                       | **Required secret + var**              | `ALCHEMY_API_KEY` secret (its own copy — separate Worker, separate secret); `ETH_RPC_MAINNET_BASE_URL` var                                                                   |
+| `sol`                                       | **Secret + vars, per enabled cluster** | `ALCHEMY_API_KEY` secret; `SOL_RPC_MAINNET_BASE_URL`, `SOL_RPC_DEVNET_BASE_URL`, `SOL_RPC_TESTNET_BASE_URL` vars (only an unconfigured cluster fails closed `notConfigured`) |
+| `iden3`                                     | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `IDEN3_RPC_POLYGON_MAIN_BASE_URL`, `IDEN3_RPC_POLYGON_AMOY_BASE_URL` vars                                                                          |
+| `polygonid`                                 | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `POLYGONID_RPC_POLYGON_MAIN_BASE_URL`, `POLYGONID_RPC_POLYGON_AMOY_BASE_URL` vars                                                                  |
+| `near`                                      | Vars with public defaults              | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public keyless RPC committed), optional registry vars                                                                       |
+| `ebsi`                                      | Var with default                       | `EBSI_DID_REGISTRY` (pilot registry)                                                                                                                                         |
+| `plc`                                       | Var with default                       | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                                                                |
+| `cheqd`                                     | Optional var                           | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                                                                    |
+| `dns`                                       | Optional var                           | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                                                                       |
+| `cid`                                       | Optional var                           | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                                                                    |
+| `hedera`                                    | Optional vars                          | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                                                                        |
+| `xrpl`                                      | Optional vars                          | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)                                                        |
+| `iota`                                      | Optional vars                          | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)                                                        |
+| `empe`                                      | Vars, per enabled network              | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)                                            |
+| `dht`                                       | Optional var                           | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)                                                       |
+| `tz`                                        | Optional vars                          | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)                                                      |
+| `ion`                                       | Optional var                           | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)                                             |
+| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk` | None                                   | Deterministic or credential-free HTTPS — deploy and go                                                                                                                       |
 
-Store every required secret with `wrangler secret put` on the owning driver Worker, e.g.:
+Store the one required secret with `wrangler secret put` on each owning driver Worker:
 
 ```bash
-npx wrangler secret put ETH_RPC_MAINNET_URL --config src/driver-workers/ethr/wrangler.jsonc
-npx wrangler secret put ETH_RPC_SEPOLIA_URL --config src/driver-workers/ethr/wrangler.jsonc
-npx wrangler secret put ETH_RPC_MAINNET_URL --config src/driver-workers/ens/wrangler.jsonc
-npx wrangler secret put SOL_RPC_MAINNET_URL --config src/driver-workers/sol/wrangler.jsonc
-npx wrangler secret put SOL_RPC_DEVNET_URL --config src/driver-workers/sol/wrangler.jsonc
-npx wrangler secret put SOL_RPC_TESTNET_URL --config src/driver-workers/sol/wrangler.jsonc
-npx wrangler secret put IDEN3_RPC_POLYGON_MAIN_URL --config src/driver-workers/iden3/wrangler.jsonc
-npx wrangler secret put IDEN3_RPC_POLYGON_AMOY_URL --config src/driver-workers/iden3/wrangler.jsonc
-npx wrangler secret put POLYGONID_RPC_POLYGON_MAIN_URL --config src/driver-workers/polygonid/wrangler.jsonc
-npx wrangler secret put POLYGONID_RPC_POLYGON_AMOY_URL --config src/driver-workers/polygonid/wrangler.jsonc
+wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/ethr/wrangler.jsonc
+wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/ens/wrangler.jsonc
+wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/sol/wrangler.jsonc
+wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/iden3/wrangler.jsonc
+wrangler secret put ALCHEMY_API_KEY --config src/driver-workers/polygonid/wrangler.jsonc
 ```
 
-Secrets are per enabled network: configure only the networks you serve — a DID targeting an
-unconfigured network fails closed (`notConfigured`) for that network alone, and the mother falls
-through to the method's upstream chain, so resolution degrades gracefully rather than breaking.
+**An RPC key travels in a header, never in a URL.** Each of these drivers sends its
+`ALCHEMY_API_KEY` as `Authorization: Bearer <key>` to the key-free `*_BASE_URL` vars committed in
+its `wrangler.jsonc` (`https://<network>.g.alchemy.com/v2`). Cloudflare records the full URL of a
+Worker's outgoing request in the zone's analytics, so a key in a URL can be read there. No driver
+reads a secret that holds a complete endpoint URL, and none should be created.
+
+Endpoints are per enabled network: keep only the `*_BASE_URL` vars of the networks you serve — a
+DID targeting an unconfigured network fails closed (`notConfigured`) for that network alone, and
+the mother falls through to the method's upstream chain, so resolution degrades gracefully rather
+than breaking.
 For local dev, every secret-requiring driver directory (`ethr`, `ens`, `sol`, `iden3`,
 `polygonid`) carries a `.dev.vars.example` to copy.
 

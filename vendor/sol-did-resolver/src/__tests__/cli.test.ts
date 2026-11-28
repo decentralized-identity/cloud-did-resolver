@@ -25,7 +25,10 @@ function capture(): { out: string[]; err: string[]; io: CliIo } {
   };
 }
 
-const ENV = { SOL_RPC_MAINNET_URL: "https://rpc.test/sol" };
+const ENV = {
+  SOL_RPC_MAINNET_BASE_URL: "https://rpc.test/sol",
+  ALCHEMY_API_KEY: "test-key",
+};
 
 // Every case here is offline: malformed and foreign identifiers are rejected
 // by did-resolver before the driver would touch the network.
@@ -100,29 +103,37 @@ describe(COMMAND, () => {
     expect(
       optionsFromEnv({
         SOL_RPC_MAINNET_BASE_URL: "https://solana-mainnet.g.alchemy.com/v2",
-        ALCHEMY_API_KEY: "key",
-        SOL_RPC_DEVNET_URL: " https://api.devnet.solana.com ",
+        // a trailing slash or pasted whitespace must not change the endpoint
+        SOL_RPC_DEVNET_BASE_URL: " https://solana-devnet.g.alchemy.com/v2/ ",
+        ALCHEMY_API_KEY: " key\n",
         SOL_TIMEOUT_MS: "9000",
       }),
     ).toEqual({
       rpcUrls: {
-        mainnet: "https://solana-mainnet.g.alchemy.com/v2/key",
-        devnet: "https://api.devnet.solana.com",
+        // the key travels as a header, never in the URL
+        mainnet: "https://solana-mainnet.g.alchemy.com/v2",
+        devnet: "https://solana-devnet.g.alchemy.com/v2",
+      },
+      rpcHeaders: {
+        mainnet: { Authorization: "Bearer key" },
+        devnet: { Authorization: "Bearer key" },
       },
       timeoutMs: 9000,
     });
+    // a complete endpoint URL is not read, and a URL without the key yields
+    // no endpoint: the cluster stays unconfigured
+    expect(
+      optionsFromEnv({
+        SOL_RPC_MAINNET_URL: "https://rpc.test/v2/key",
+        SOL_RPC_DEVNET_BASE_URL: "https://solana-devnet.g.alchemy.com/v2",
+      }),
+    ).toEqual({ rpcUrls: {} });
   });
 
   it("exits 2 on a malformed environment value without resolving", async () => {
     for (const env of [{ SOL_TIMEOUT_MS: "0x10" }]) {
       const c = capture();
-      expect(
-        await main(
-          ["did:sol:x"],
-          { ...{ SOL_RPC_MAINNET_URL: "https://rpc.test/sol" }, ...env },
-          c.io,
-        ),
-      ).toBe(2);
+      expect(await main(["did:sol:x"], { ...ENV, ...env }, c.io)).toBe(2);
       expect(c.err.join("")).toContain(Object.keys(env)[0]);
       expect(c.out).toEqual([]);
     }

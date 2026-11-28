@@ -1,4 +1,5 @@
-# Alchemy token only — the base URL lives as a public var in wrangler.jsonc and
-# the code appends this key after its trailing `/`. Copy to .dev.vars for
-# local development; set as a Worker secret for deploys.
+# Alchemy token only — the URL lives as a public var in wrangler.jsonc and the
+# code sends this key to it as an "Authorization: Bearer" header, never in the
+# URL. Copy to .dev.vars for local development; set as a Worker secret for
+# deploys.
 ALCHEMY_API_KEY=replace-me

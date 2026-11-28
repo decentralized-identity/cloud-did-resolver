@@ -114,19 +114,19 @@ const CANARIES: { step: Step; did: string }[] = [
     did: "did:cid:bagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq",
   },
   // did:sol — the catalog example (legacy-program account on devnet); works
-  // once the sol driver's SOL_RPC_DEVNET_URL secret is configured.
+  // once the sol driver's ALCHEMY_API_KEY secret is configured.
   {
     step: "local",
     did: "did:sol:devnet:2eK2DKs6vdzTEoj842Gfcs6DdtffPpw1iF6JbzQL4TuK",
   },
   // did:iden3 — the catalog example, read from the Amoy State contract; works
-  // once the iden3 driver's IDEN3_RPC_POLYGON_AMOY_URL secret is configured.
+  // once the iden3 driver's ALCHEMY_API_KEY secret is configured.
   {
     step: "local",
     did: "did:iden3:polygon:amoy:xC8VZLUUfo5p9DWUawReh7QSstmYN6zR7qsQhQCsw",
   },
   // did:polygonid — the Privado docs' mainnet example (unpublished, resolves
-  // as published:false); needs POLYGONID_RPC_POLYGON_MAIN_URL configured.
+  // as published:false); needs the polygonid driver's ALCHEMY_API_KEY secret.
   {
     step: "local",
     did: "did:polygonid:polygon:main:2q4Q7F7tM1xpwUTgWivb6TgKX3vWirsE3mqymuYjVv",

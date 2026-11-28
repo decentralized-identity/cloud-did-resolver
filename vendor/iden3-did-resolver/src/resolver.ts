@@ -34,8 +34,13 @@ import type {
 import { keccak_256 } from "@noble/hashes/sha3.js";
 
 export interface Iden3Network {
-  /** EVM JSON-RPC endpoint (e.g. an Alchemy URL). */
+  /** EVM JSON-RPC endpoint (e.g. an Alchemy URL). Send an API key through
+   *  `rpcHeaders` where the provider takes one: a key inside the URL shows
+   *  wherever the URL is logged. */
   rpcUrl: string;
+  /** HTTP headers sent with every JSON-RPC request, e.g.
+   *  `{ Authorization: "Bearer <key>" }`. */
+  rpcHeaders?: Record<string, string>;
   /** iden3 State contract address on that chain. */
   stateContract?: string;
   /** Numeric chain id (used in the `stateContractAddress` rendering). */
@@ -254,13 +259,16 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
 
   /** Batched eth_calls; reverts surface per-call, transport errors throw. */
   async function ethCalls(
-    rpcUrl: string,
+    network: Pick<Iden3Network, "rpcUrl" | "rpcHeaders">,
     contract: string,
     payloads: string[],
   ): Promise<CallOutcome[]> {
-    const response = await fetch(rpcUrl, {
+    const response = await fetch(network.rpcUrl, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        ...(network.rpcHeaders ?? {}),
+        "content-type": "application/json",
+      },
       body: JSON.stringify(
         payloads.map((data, index) => ({
           jsonrpc: "2.0",
@@ -358,7 +366,7 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
         }
 
         const [stateOutcome, proofOutcome] = await ethCalls(
-          configured.rpcUrl,
+          configured,
           stateContract,
           [
             "0x" + SEL_STATE_INFO_BY_ID + uint256Word(id),
@@ -414,11 +422,9 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
           siblings.pop();
         }
 
-        const [rootInfoOutcome] = await ethCalls(
-          configured.rpcUrl,
-          stateContract,
-          ["0x" + SEL_GIST_ROOT_INFO + uint256Word(gistRoot)],
-        );
+        const [rootInfoOutcome] = await ethCalls(configured, stateContract, [
+          "0x" + SEL_GIST_ROOT_INFO + uint256Word(gistRoot),
+        ]);
         if (!rootInfoOutcome.result) {
           throw new ResolutionError(
             "networkError",

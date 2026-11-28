@@ -29,21 +29,35 @@ import { scrubAlchemyDeep } from "../scrub";
 
 export { scrubAlchemy, scrubAlchemyDeep } from "../scrub";
 
+/** A JSON-RPC endpoint: its URL and the headers sent with every request. */
+export interface RpcEndpoint {
+  url: string;
+  headers: Record<string, string>;
+}
+
 /**
- * Compose an Alchemy RPC endpoint from a public base-URL var (ends with `/`,
- * e.g. "https://eth-mainnet.g.alchemy.com/v2/") and the ALCHEMY_API_KEY
- * secret appended after it. Returns undefined until both halves are
- * configured so drivers keep failing closed; a legacy full-URL secret can be
- * passed as the caller's fallback during migration.
+ * The Alchemy endpoint for a public URL var (e.g.
+ * "https://eth-mainnet.g.alchemy.com/v2") and the ALCHEMY_API_KEY secret. The
+ * key is sent as an `Authorization: Bearer <key>` header, the form Alchemy
+ * documents, and is never part of the URL: Cloudflare records the full URL of
+ * a Worker's outgoing request in the zone's analytics, so a key in the path
+ * can be read there and in any error text that prints the URL. Returns
+ * undefined until both halves are configured so drivers keep failing closed.
+ *
+ * This pair is the only way a driver gets an authenticated endpoint. A secret
+ * that holds a complete URL with the key in it is not read by any driver.
  */
-export function alchemyRpcUrl(
+export function alchemyRpc(
   base: string | undefined,
   key: string | undefined,
-): string | undefined {
+): RpcEndpoint | undefined {
   const trimmedBase = base?.trim();
   const trimmedKey = key?.trim();
   if (!trimmedBase || !trimmedKey) return undefined;
-  return trimmedBase.replace(/\/*$/, "/") + trimmedKey;
+  return {
+    url: trimmedBase.replace(/\/+$/, ""),
+    headers: { Authorization: `Bearer ${trimmedKey}` },
+  };
 }
 
 function errorResult(error: string, message?: string): DIDResolutionResult {

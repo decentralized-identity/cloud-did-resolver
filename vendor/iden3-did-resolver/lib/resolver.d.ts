@@ -28,8 +28,13 @@
  */
 import type { ResolverRegistry } from "did-resolver";
 export interface Iden3Network {
-    /** EVM JSON-RPC endpoint (e.g. an Alchemy URL). */
+    /** EVM JSON-RPC endpoint (e.g. an Alchemy URL). Send an API key through
+     *  `rpcHeaders` where the provider takes one: a key inside the URL shows
+     *  wherever the URL is logged. */
     rpcUrl: string;
+    /** HTTP headers sent with every JSON-RPC request, e.g.
+     *  `{ Authorization: "Bearer <key>" }`. */
+    rpcHeaders?: Record<string, string>;
     /** iden3 State contract address on that chain. */
     stateContract?: string;
     /** Numeric chain id (used in the `stateContractAddress` rendering). */

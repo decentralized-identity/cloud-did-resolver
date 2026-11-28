@@ -33,12 +33,12 @@ Options:
   --compact              single-line JSON (default: pretty-printed)
   -h, --help             show this help
 
-Environment (per network; an unconfigured network reports notConfigured):
-  IDEN3_RPC_POLYGON_MAIN_URL        complete JSON-RPC endpoint for Polygon mainnet
-  IDEN3_RPC_POLYGON_AMOY_URL        complete JSON-RPC endpoint for Polygon Amoy
-  IDEN3_RPC_POLYGON_MAIN_BASE_URL   Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  IDEN3_RPC_POLYGON_AMOY_BASE_URL   Alchemy base URL (ends with /) + ALCHEMY_API_KEY
-  ALCHEMY_API_KEY                   appended to the *_BASE_URL variables
+Environment (per network, with ALCHEMY_API_KEY; an unconfigured network
+reports notConfigured):
+  IDEN3_RPC_POLYGON_MAIN_BASE_URL   Alchemy URL for Polygon mainnet, without the key
+  IDEN3_RPC_POLYGON_AMOY_BASE_URL   Alchemy URL for Polygon Amoy, without the key
+  ALCHEMY_API_KEY                   sent to the *_BASE_URL endpoints as an
+                                    "Authorization: Bearer" header, never in the URL
   POLYGONID_RPC_POLYGON_*           accepted as aliases of the IDEN3_* variables
   IDEN3_TIMEOUT_MS                  integer — per-request bound in ms
 
@@ -80,18 +80,23 @@ export function envInteger(env: CliEnv, name: string): number | undefined {
 }
 
 /**
- * Compose an Alchemy RPC endpoint from a public base-URL variable (ends with
- * `/`) and the ALCHEMY_API_KEY secret, exactly as the ThisDID Worker does;
- * both halves must be present.
+ * The Alchemy endpoint for a public URL variable and the ALCHEMY_API_KEY
+ * secret, exactly as the ThisDID Worker composes it: the key is sent as an
+ * `Authorization: Bearer` header and is never part of the URL, so it cannot
+ * show wherever the URL is logged. Both halves must be present, and there is
+ * no variable for a complete URL with the key in it.
  */
-function alchemyRpcUrl(
+function alchemyRpc(
   base: string | undefined,
   key: string | undefined,
-): string | undefined {
+): { rpcUrl: string; rpcHeaders: Record<string, string> } | undefined {
   const trimmedBase = base?.trim();
   const trimmedKey = key?.trim();
   if (!trimmedBase || !trimmedKey) return undefined;
-  return trimmedBase.replace(/\/*$/, "/") + trimmedKey;
+  return {
+    rpcUrl: trimmedBase.replace(/\/+$/, ""),
+    rpcHeaders: { Authorization: `Bearer ${trimmedKey}` },
+  };
 }
 
 /** Map the documented environment variables onto `getResolver()` options. */
@@ -102,15 +107,10 @@ export function optionsFromEnv(env: CliEnv): Iden3ResolverOptions {
     ["polygon:main", "POLYGON_MAIN"],
     ["polygon:amoy", "POLYGON_AMOY"],
   ] as const) {
-    const rpcUrl =
-      alchemyRpcUrl(env[`IDEN3_RPC_${suffix}_BASE_URL`], env.ALCHEMY_API_KEY) ??
-      env[`IDEN3_RPC_${suffix}_URL`]?.trim() ??
-      alchemyRpcUrl(
-        env[`POLYGONID_RPC_${suffix}_BASE_URL`],
-        env.ALCHEMY_API_KEY,
-      ) ??
-      env[`POLYGONID_RPC_${suffix}_URL`]?.trim();
-    if (rpcUrl) networks[network] = { rpcUrl };
+    const configured: Iden3Network | undefined =
+      alchemyRpc(env[`IDEN3_RPC_${suffix}_BASE_URL`], env.ALCHEMY_API_KEY) ??
+      alchemyRpc(env[`POLYGONID_RPC_${suffix}_BASE_URL`], env.ALCHEMY_API_KEY);
+    if (configured) networks[network] = configured;
   }
   if (Object.keys(networks).length > 0) options.networks = networks;
   const timeoutMs = envInteger(env, "IDEN3_TIMEOUT_MS");

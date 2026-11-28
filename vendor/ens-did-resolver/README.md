@@ -23,7 +23,16 @@ import { Resolver } from "did-resolver";
 import { getResolver } from "@thisdid/ens-did-resolver";
 
 const resolver = new Resolver(
-  getResolver({ networks: [{ name: "mainnet", rpcUrl: "https://…alchemy…/KEY" }] }),
+  getResolver({
+    networks: [
+      {
+        name: "mainnet",
+        rpcUrl: "https://eth-mainnet.g.alchemy.com/v2",
+        // an API key goes in a header, not in the URL
+        rpcHeaders: { Authorization: "Bearer <key>" },
+      },
+    ],
+  }),
 );
 const result = await resolver.resolve("did:ens:vitalik.eth");
 ```
@@ -36,9 +45,14 @@ The package ships a standalone resolver command, `thisdid-resolve-ens`, that
 needs nothing but Node 20+ — no resolver service, no Worker:
 
 ```sh
-ETH_RPC_MAINNET_URL=https://… npx thisdid-resolve-ens did:ens:vitalik.eth
+ETH_RPC_MAINNET_BASE_URL=https://eth-mainnet.g.alchemy.com/v2 \
+ALCHEMY_API_KEY="$(cat ~/.config/alchemy/key)" \
+  npx thisdid-resolve-ens did:ens:vitalik.eth
 # from a checkout: node lib/bin.js <did>
 ```
+
+The key is read from a file at the moment of use: it is never typed on the
+command line and never part of a URL.
 
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
@@ -50,12 +64,12 @@ Worker uses, so one `.dev.vars` file drives both:
 
 | Variable | Effect |
 | --- | --- |
-| `ETH_RPC_MAINNET_URL` | complete JSON-RPC endpoint for Ethereum mainnet |
-| `ETH_RPC_MAINNET_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `ALCHEMY_API_KEY` | appended to `ETH_RPC_MAINNET_BASE_URL` |
+| `ETH_RPC_MAINNET_BASE_URL` | Alchemy URL for Ethereum mainnet, without the key (`https://eth-mainnet.g.alchemy.com/v2`) |
+| `ALCHEMY_API_KEY` | sent to `ETH_RPC_MAINNET_BASE_URL` as an `Authorization: Bearer` header, never in the URL |
 | `ENS_TIMEOUT_MS` | per-request bound in ms (`timeoutMs`) |
 
-The mainnet endpoint is required; without it the command exits 2.
+Both are required; without them the command exits 2. There is no variable for a
+complete URL with the key in it.
 
 ## License
 

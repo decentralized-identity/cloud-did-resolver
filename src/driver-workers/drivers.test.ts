@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createServer, type IncomingHttpHeaders } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
@@ -31,7 +33,7 @@ import webvhWorker from "./webvh";
 import xrplWorker from "./xrpl";
 import type { DriverResponseV1 } from "./contract";
 import {
-  alchemyRpcUrl,
+  alchemyRpc,
   createDriverWorker,
   scrubAlchemy,
   scrubAlchemyDeep,
@@ -108,6 +110,61 @@ async function resolve(
   return (await response.json()) as DriverResponseV1;
 }
 
+/**
+ * A local JSON-RPC endpoint that records what each request carried. ethers
+ * does not go through the global `fetch` under Node, so the drivers built on
+ * it are observed from the receiving side.
+ */
+async function recordingRpc(): Promise<{
+  url: string;
+  requests: { path: string; headers: IncomingHttpHeaders; body: string }[];
+  close(): Promise<void>;
+}> {
+  const requests: {
+    path: string;
+    headers: IncomingHttpHeaders;
+    body: string;
+  }[] = [];
+  const answerFor = (method: string): unknown => {
+    switch (method) {
+      case "eth_chainId":
+      case "eth_blockNumber":
+        return "0x1";
+      case "eth_getLogs":
+        return [];
+      default:
+        return `0x${"0".repeat(64)}`;
+    }
+  };
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      requests.push({ path: req.url ?? "", headers: req.headers, body });
+      const parsed = JSON.parse(body) as
+        { id: number; method: string } | { id: number; method: string }[];
+      const answer = (call: { id: number; method: string }) => ({
+        jsonrpc: "2.0",
+        id: call.id,
+        result: answerFor(call.method),
+      });
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify(
+          Array.isArray(parsed) ? parsed.map(answer) : answer(parsed),
+        ),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/v2`,
+    requests,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
 describe("Tier 1 driver Workers", () => {
   it("can create a fresh resolver for each stateless Worker request", async () => {
     let registries = 0;
@@ -133,19 +190,168 @@ describe("Tier 1 driver Workers", () => {
     expect(registries).toBe(2);
   });
 
-  it("builds Alchemy URLs from a public base var plus the API-key secret", () => {
+  it("sends the Alchemy key as a header and never in the URL", () => {
     expect(
-      alchemyRpcUrl("https://eth-mainnet.g.alchemy.com/v2/", "secret-token"),
-    ).toBe("https://eth-mainnet.g.alchemy.com/v2/secret-token");
-    // a missing trailing slash or pasted whitespace must not corrupt the URL
+      alchemyRpc("https://eth-mainnet.g.alchemy.com/v2", "secret-token"),
+    ).toEqual({
+      url: "https://eth-mainnet.g.alchemy.com/v2",
+      headers: { Authorization: "Bearer secret-token" },
+    });
+    // a trailing slash or pasted whitespace must not change the endpoint
     expect(
-      alchemyRpcUrl("https://eth-mainnet.g.alchemy.com/v2", " secret-token\n"),
-    ).toBe("https://eth-mainnet.g.alchemy.com/v2/secret-token");
-    expect(alchemyRpcUrl(undefined, "secret-token")).toBeUndefined();
+      alchemyRpc(" https://eth-mainnet.g.alchemy.com/v2/ ", " secret-token\n"),
+    ).toEqual({
+      url: "https://eth-mainnet.g.alchemy.com/v2",
+      headers: { Authorization: "Bearer secret-token" },
+    });
+    expect(alchemyRpc(undefined, "secret-token")).toBeUndefined();
     expect(
-      alchemyRpcUrl("https://eth-mainnet.g.alchemy.com/v2/", undefined),
+      alchemyRpc("https://eth-mainnet.g.alchemy.com/v2", undefined),
     ).toBeUndefined();
-    expect(alchemyRpcUrl("", "")).toBeUndefined();
+    expect(alchemyRpc("", "")).toBeUndefined();
+  });
+
+  it("keeps the key out of the URL in the sol, iden3 and polygonid drivers", async () => {
+    const calls: { url: string; headers: Headers; body: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          headers: new Headers(init?.headers),
+          body: String(init?.body),
+        });
+        return new Response("unavailable", { status: 503 });
+      }),
+    );
+    const cases = [
+      [
+        solWorker,
+        SOL_DEVNET_DID,
+        {
+          // a trailing slash must not change the endpoint
+          SOL_RPC_DEVNET_BASE_URL: "https://solana-devnet.g.alchemy.com/v2/",
+          ALCHEMY_API_KEY: "secret-token",
+        },
+        "https://solana-devnet.g.alchemy.com/v2",
+      ],
+      [
+        iden3Worker,
+        IDEN3_AMOY_DID,
+        {
+          IDEN3_RPC_POLYGON_AMOY_BASE_URL:
+            "https://polygon-amoy.g.alchemy.com/v2",
+          ALCHEMY_API_KEY: "secret-token",
+        },
+        "https://polygon-amoy.g.alchemy.com/v2",
+      ],
+      [
+        polygonidWorker,
+        POLYGONID_MAIN_DID,
+        {
+          POLYGONID_RPC_POLYGON_MAIN_BASE_URL:
+            "https://polygon-mainnet.g.alchemy.com/v2",
+          ALCHEMY_API_KEY: "secret-token",
+        },
+        "https://polygon-mainnet.g.alchemy.com/v2",
+      ],
+    ] as const;
+    for (const [worker, did, env, url] of cases) {
+      calls.length = 0;
+      const body = await resolve(worker, did, env);
+      expect(calls.length).toBeGreaterThan(0);
+      for (const call of calls) {
+        expect(call.url).toBe(url);
+        expect(call.headers.get("authorization")).toBe("Bearer secret-token");
+        expect(call.body).not.toContain("secret-token");
+      }
+      expect(JSON.stringify(body)).not.toContain("secret-token");
+    }
+  });
+
+  it("never reads a complete endpoint URL from a secret", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        fetched.push(String(input));
+        return new Response("unavailable", { status: 503 });
+      }),
+    );
+    const rpc = await recordingRpc();
+    try {
+      const cases = [
+        [
+          solWorker,
+          SOL_DEVNET_DID,
+          { SOL_RPC_DEVNET_URL: "https://sol-devnet.test/v2/secret-token" },
+        ],
+        [
+          iden3Worker,
+          IDEN3_AMOY_DID,
+          {
+            IDEN3_RPC_POLYGON_AMOY_URL: "https://amoy.rpc.test/v2/secret-token",
+          },
+        ],
+        [
+          polygonidWorker,
+          POLYGONID_MAIN_DID,
+          {
+            POLYGONID_RPC_POLYGON_MAIN_URL:
+              "https://polygon.rpc.test/v2/secret-token",
+          },
+        ],
+        [
+          ensWorker,
+          "did:ens:name.eth",
+          { ETH_RPC_MAINNET_URL: `${rpc.url}/secret-token` },
+        ],
+        [
+          ethrWorker,
+          "did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a",
+          {
+            ETH_RPC_MAINNET_URL: `${rpc.url}/secret-token`,
+            ETH_RPC_SEPOLIA_URL: `${rpc.url}/secret-token`,
+          },
+        ],
+      ] as const;
+      for (const [worker, did, env] of cases) {
+        const body = await resolve(worker, did, env);
+        // the driver stays unconfigured: no document, and nothing is sent
+        expect(body.result.didDocument).toBeNull();
+        expect(JSON.stringify(body)).not.toContain("secret-token");
+      }
+      expect(fetched).toEqual([]);
+      expect(rpc.requests).toEqual([]);
+    } finally {
+      await rpc.close();
+    }
+  });
+
+  it("keeps the key out of the URL in the ens and ethr drivers", async () => {
+    const rpc = await recordingRpc();
+    try {
+      for (const [worker, did] of [
+        [ensWorker, "did:ens:name.eth"],
+        [ethrWorker, "did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a"],
+      ] as const) {
+        rpc.requests.length = 0;
+        const body = await resolve(worker, did, {
+          // a trailing slash must not change the endpoint
+          ETH_RPC_MAINNET_BASE_URL: `${rpc.url}/`,
+          ALCHEMY_API_KEY: "secret-token",
+        });
+        expect(rpc.requests.length).toBeGreaterThan(0);
+        for (const request of rpc.requests) {
+          expect(request.headers.authorization).toBe("Bearer secret-token");
+          expect(request.path).toBe("/v2");
+          expect(request.body).not.toContain("secret-token");
+        }
+        expect(JSON.stringify(body)).not.toContain("secret-token");
+      }
+    } finally {
+      await rpc.close();
+    }
   });
 
   it("keeps the ethr driver failing closed when only the base vars are set", async () => {
@@ -153,8 +359,8 @@ describe("Tier 1 driver Workers", () => {
       ethrWorker,
       "did:ethr:0xb9c5714089478a327f09197987f16f9e5d936e8a",
       {
-        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2/",
-        ETH_RPC_SEPOLIA_BASE_URL: "https://eth-sepolia.g.alchemy.com/v2/",
+        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2",
+        ETH_RPC_SEPOLIA_BASE_URL: "https://eth-sepolia.g.alchemy.com/v2",
       },
     );
     expect(body.result.didResolutionMetadata.error).toBe("internalError");
@@ -674,7 +880,8 @@ describe("Tier 1 driver Workers", () => {
       }),
     );
     const body = await resolve(solWorker, SOL_DEVNET_DID, {
-      SOL_RPC_DEVNET_URL: "https://sol-devnet.test",
+      SOL_RPC_DEVNET_BASE_URL: "https://sol-devnet.test",
+      ALCHEMY_API_KEY: "test-key",
     });
     expect(body.driver).toMatchObject({
       method: "sol",
@@ -706,7 +913,8 @@ describe("Tier 1 driver Workers", () => {
       }),
     );
     const body = await resolve(iden3Worker, IDEN3_AMOY_DID, {
-      IDEN3_RPC_POLYGON_AMOY_URL: "https://amoy.rpc.test",
+      IDEN3_RPC_POLYGON_AMOY_BASE_URL: "https://amoy.rpc.test",
+      ALCHEMY_API_KEY: "test-key",
     });
     expect(body.driver).toMatchObject({
       method: "iden3",
@@ -739,7 +947,8 @@ describe("Tier 1 driver Workers", () => {
       }),
     );
     const body = await resolve(polygonidWorker, POLYGONID_MAIN_DID, {
-      POLYGONID_RPC_POLYGON_MAIN_URL: "https://polygon.rpc.test",
+      POLYGONID_RPC_POLYGON_MAIN_BASE_URL: "https://polygon.rpc.test",
+      ALCHEMY_API_KEY: "test-key",
     });
     expect(body.driver).toMatchObject({
       method: "polygonid",

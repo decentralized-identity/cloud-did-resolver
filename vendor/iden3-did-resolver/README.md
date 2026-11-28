@@ -24,7 +24,9 @@ Supported networks (built-in State-contract map, extensible per network): `polyg
 (`0x624ce98D2d27b20b8f8d521723Df8fC4db71D79D`, chain 137) and `polygon:amoy`
 (`0x1a4cC30f2aA0377b0c3bc9848766D90cb4404124`, chain 80002). RPC URLs are injected via
 `getResolver({ networks })` (the ThisDID workers feed `IDEN3_RPC_POLYGON_{MAIN,AMOY}_URL` /
-`POLYGONID_RPC_POLYGON_{MAIN,AMOY}_URL` secrets).
+`POLYGONID_RPC_POLYGON_{MAIN,AMOY}_URL` secrets). A network's optional `rpcHeaders` are sent with
+every request to its `rpcUrl`, so an API key can travel as `Authorization: Bearer <key>` instead
+of inside the URL.
 
 ## Trust model and fail-closed behavior
 
@@ -40,9 +42,14 @@ The package ships a standalone resolver command, `thisdid-resolve-iden3`, that
 needs nothing but Node 20+ — no resolver service, no Worker:
 
 ```sh
-npx thisdid-resolve-iden3 did:iden3:polygon:amoy:xC8VZLUUfo5p9DWUawReh7QSstmYN6zR7qsQhQCsw
+IDEN3_RPC_POLYGON_AMOY_BASE_URL=https://polygon-amoy.g.alchemy.com/v2 \
+ALCHEMY_API_KEY="$(cat ~/.config/alchemy/key)" \
+  npx thisdid-resolve-iden3 did:iden3:polygon:amoy:xC8VZLUUfo5p9DWUawReh7QSstmYN6zR7qsQhQCsw
 # from a checkout: node lib/bin.js <did>
 ```
+
+The key is read from a file at the moment of use: it is never typed on the
+command line and never part of a URL.
 
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
@@ -54,11 +61,9 @@ Worker uses, so one `.dev.vars` file drives both:
 
 | Variable | Effect |
 | --- | --- |
-| `IDEN3_RPC_POLYGON_MAIN_URL` | complete JSON-RPC endpoint for Polygon mainnet (`networks["polygon:main"]`) |
-| `IDEN3_RPC_POLYGON_AMOY_URL` | complete JSON-RPC endpoint for Polygon Amoy (`networks["polygon:amoy"]`) |
-| `IDEN3_RPC_POLYGON_MAIN_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `IDEN3_RPC_POLYGON_AMOY_BASE_URL` | Alchemy base URL (ends with `/`), needs `ALCHEMY_API_KEY` |
-| `ALCHEMY_API_KEY` | appended to the `*_BASE_URL` variables |
+| `IDEN3_RPC_POLYGON_MAIN_BASE_URL` | Alchemy URL for Polygon mainnet, without the key (`networks["polygon:main"]`) |
+| `IDEN3_RPC_POLYGON_AMOY_BASE_URL` | Alchemy URL for Polygon Amoy, without the key (`networks["polygon:amoy"]`) |
+| `ALCHEMY_API_KEY` | sent to the `*_BASE_URL` endpoints as an `Authorization: Bearer` header, never in the URL |
 | `POLYGONID_RPC_POLYGON_*` | accepted as aliases of the `IDEN3_*` variables (the `IDEN3_*` value wins) |
 | `IDEN3_TIMEOUT_MS` | per-request bound in ms (`timeoutMs`) |
 

@@ -20,7 +20,7 @@ All twenty-four active drivers:
 | `DRIVER_KEY`       | `thisdid-driver-key`       | `@thisdid/key-did-resolver@1.0.0` (fork of js-did `key-did-resolver@4.0.0`) | None                        |
 | `DRIVER_PKH`       | `thisdid-driver-pkh`       | `@thisdid/pkh-did-resolver@1.0.0` (fork of js-did `pkh-did-resolver@2.0.0`) | None                        |
 | `DRIVER_PEER`      | `thisdid-driver-peer`      | `@thisdid/peer-did-resolver@1.0.0` (forks of `peer-did-resolver@2.0.0` + `did-peer@0.0.22`) | None |
-| `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (fork of `ethr-did-resolver@14.1.2`) | Secrets per enabled network (`ETH_RPC_*`) |
+| `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (fork of `ethr-did-resolver@14.1.2`) | `ALCHEMY_API_KEY` secret + `ETH_RPC_*_BASE_URL` vars |
 | `DRIVER_WEBVH`     | `thisdid-driver-webvh`     | `@thisdid/webvh-did-resolver@1.0.0` (vendored wrapper) | None                                              |
 | `DRIVER_PLC`       | `thisdid-driver-plc`       | `@thisdid/plc-did-resolver@1.0.0` (vendored wrapper)   | `PLC_DIRECTORY_URL` var (default `plc.directory`) |
 | `DRIVER_EBSI`      | `thisdid-driver-ebsi`      | `@cef-ebsi/ebsi-did-resolver@4.1.0`                    | `EBSI_DID_REGISTRY` var (pilot registry)          |
@@ -28,11 +28,11 @@ All twenty-four active drivers:
 | `DRIVER_JWK`       | `thisdid-driver-jwk`       | `@thisdid/jwk-did-resolver@1.0.0` (clean-room)         | None (deterministic, offline)                     |
 | `DRIVER_CHEQD`     | `thisdid-driver-cheqd`     | `@thisdid/cheqd-did-resolver@1.0.0` (vendored)         | `CHEQD_RESOLVER_URL` var (official default)       |
 | `DRIVER_DNS`       | `thisdid-driver-dns`       | `@thisdid/dns-did-resolver@1.0.0` (vendored)           | `DOH_URL` var (Cloudflare default)                |
-| `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored)           | `ETH_RPC_MAINNET_URL` secret                      |
+| `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored)           | `ALCHEMY_API_KEY` secret + `ETH_RPC_MAINNET_BASE_URL` var |
 | `DRIVER_CID`       | `thisdid-driver-cid`       | `@thisdid/cid-did-resolver@1.0.0` (clean-room)         | `CID_GATEKEEPER_URL` var (Archon default)         |
-| `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (clean-room)         | Secrets per enabled cluster (`SOL_RPC_*`)         |
-| `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (clean-room)       | Secrets per enabled network (`IDEN3_RPC_*`)       |
-| `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` package             | Secrets per enabled network (`POLYGONID_RPC_*`)   |
+| `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (clean-room)         | `ALCHEMY_API_KEY` secret + `SOL_RPC_*_BASE_URL` vars |
+| `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (clean-room)       | `ALCHEMY_API_KEY` secret + `IDEN3_RPC_*_BASE_URL` vars |
+| `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` package             | `ALCHEMY_API_KEY` secret + `POLYGONID_RPC_*_BASE_URL` vars |
 | `DRIVER_HEDERA`    | `thisdid-driver-hedera`    | `@thisdid/hedera-did-resolver@1.0.0` (clean-room)      | None (keyless; optional `HEDERA_MIRROR_*` vars)   |
 | `DRIVER_XRPL`      | `thisdid-driver-xrpl`      | `@thisdid/xrpl-did-resolver@1.0.0` (clean-room)        | None (keyless; optional `XRPL_RPC_*` vars)        |
 | `DRIVER_IOTA`      | `thisdid-driver-iota`      | `@thisdid/iota-did-resolver@1.0.0` (clean-room)        | None (keyless; optional `IOTA_RPC_*` vars)        |
@@ -80,27 +80,38 @@ Every `@thisdid/*` package ships a `thisdid-resolve-<method>` command (`node lib
 from a checkout, `npx thisdid-resolve-<method> <did>` once published). It resolves with the
 package alone — no Worker, no resolver service — and prints the DIF resolution result as JSON:
 exit 0 resolved, 1 the resolver reported an error, 2 usage or configuration error. Configuration
-comes from the **same environment variables the Worker reads** (`ETH_RPC_MAINNET_URL`,
-`SOL_RPC_MAINNET_BASE_URL` + `ALCHEMY_API_KEY`, `CID_GATEKEEPER_URL`, …), so a `.dev.vars` file
-or a copy of the production secrets drives both; each package README lists its table.
+comes from the **same environment variables the Worker reads** (`ETH_RPC_MAINNET_BASE_URL` +
+`ALCHEMY_API_KEY`, `CID_GATEKEEPER_URL`, …), so a `.dev.vars` file or a copy of the production
+settings drives both; each package README lists its table.
+
+**RPC keys travel in a header, never in a URL.** The Alchemy drivers (ens, ethr, iden3,
+polygonid, sol) pair a public `*_BASE_URL` var (`https://<network>.g.alchemy.com/v2`) with the
+`ALCHEMY_API_KEY` secret and send the key as `Authorization: Bearer <key>` (`alchemyRpc` in
+`runtime.ts`; the packages take it as `rpcHeaders`). Cloudflare records the full URL of a Worker's
+outgoing request in the zone's analytics, so a key in the path can be read there and in any error
+text that prints the URL. This pair is the only configuration these drivers and their commands
+read: there is no setting for a complete endpoint URL with the key in it, and a network without
+both halves stays unconfigured.
 
 ## Configuration and security conventions
 
 - The full **required/optional configuration table** with `wrangler secret put` commands lives
   in the [root README](../../README.md) — this file only records the conventions.
-- Secret naming is `<VM>_RPC_<NETWORK>_URL` (e.g. `SOL_RPC_DEVNET_URL`,
-  `IDEN3_RPC_POLYGON_AMOY_URL`), with an optional ecosystem qualifier such as
-  `ETH_RPC_ETH_MAINNET_URL`. Every value is the complete authenticated endpoint URL — RPC
-  credentials stay inside the owning driver and never enter the mother Worker; Service Bindings
-  do not inherit the mother's environment.
-- Secrets are **per enabled network**: a driver fails closed (`notConfigured`) only for the
+- An authenticated RPC endpoint is a pair. The URL is a public, key-free var named
+  `<VM>_RPC_<NETWORK>_BASE_URL` (e.g. `SOL_RPC_DEVNET_BASE_URL`,
+  `IDEN3_RPC_POLYGON_AMOY_BASE_URL`), with an optional ecosystem qualifier such as
+  `ETH_RPC_ETH_MAINNET_BASE_URL`, committed in the driver's `wrangler.jsonc`. The credential is
+  the driver's own `ALCHEMY_API_KEY` secret, sent as a header. A credential is never part of a
+  URL, in a var or in a secret. RPC credentials stay inside the owning driver and never enter the
+  mother Worker; Service Bindings do not inherit the mother's environment.
+- Endpoints are **per enabled network**: a driver fails closed (`notConfigured`) only for the
   specific network/cluster that is unconfigured — an ethr deployment may configure mainnet
   without Sepolia, and sol only the clusters it serves. `notConfigured` is transport-class for
   the mother, which falls through to the method's upstream chain.
 - The ebsi Worker fails closed without `EBSI_DID_REGISTRY` so a misdeployed Worker can never
   silently answer from the wrong registry environment; near fails closed when no RPC endpoint
   is configured for the requested network.
-- `ETH_RPC_ETH_MAINNET_URL` / `ETH_RPC_ETH_SEPOLIA_URL` remain reserved for a Base-capable
+- `ETH_RPC_ETH_MAINNET_BASE_URL` / `ETH_RPC_ETH_SEPOLIA_BASE_URL` remain reserved for a Base-capable
   driver: the installed `ethr-did-resolver` publishes no ERC-1056 deployment metadata for Base,
   so ThisDID does not guess a registry address or advertise Base `did:ethr` resolution.
 

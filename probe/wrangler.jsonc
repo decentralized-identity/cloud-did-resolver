@@ -28,7 +28,7 @@
     "PUBLIC_RESOLVER_URL": "https://thisdid.com",
     // Add ETHR_CANARY_DID only after the ethr driver has approved RPC configuration.
     // Add "ENS_CANARY_DID": "did:ens:vitalik.eth" here once the ens driver's
-    // EVM_RPC_MAINNET_URL secret is configured and edge resolution is confirmed.
+    // ALCHEMY_API_KEY secret is configured and edge resolution is confirmed.
   },
   "services": [
     { "binding": "DRIVER_WEB", "service": "thisdid-driver-web" },

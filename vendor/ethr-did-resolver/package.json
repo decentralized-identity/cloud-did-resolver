@@ -9,6 +9,10 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
+    },
+    "./providers": {
+      "types": "./lib/providers.d.ts",
+      "default": "./lib/providers.js"
     }
   },
   "bin": {
@@ -33,6 +37,7 @@
     "format:check": "prettier --check \"src/**/*.ts\""
   },
   "dependencies": {
+    "ethers": "6.17.0",
     "ethr-did-resolver": "link:../forks/ethr-did-resolver/packages/ethr-did-resolver"
   },
   "devDependencies": {

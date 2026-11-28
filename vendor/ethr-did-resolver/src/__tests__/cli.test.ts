@@ -19,7 +19,10 @@ function capture(): { out: string[]; err: string[]; io: CliIo } {
   };
 }
 
-const MAINNET = { ETH_RPC_MAINNET_URL: "https://rpc.test/mainnet" };
+const MAINNET = {
+  ETH_RPC_MAINNET_BASE_URL: "https://rpc.test/mainnet",
+  ALCHEMY_API_KEY: "test-key",
+};
 
 // Every case here is offline: usage, configuration and identifier syntax are
 // all decided before an RPC endpoint would be contacted.
@@ -69,31 +72,34 @@ describe(COMMAND, () => {
     expect(
       networksFromEnv({
         ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2",
-        ALCHEMY_API_KEY: "key",
-        ETH_RPC_SEPOLIA_URL: " https://rpc.test/sepolia ",
+        // a trailing slash or pasted whitespace must not change the endpoint
+        ETH_RPC_SEPOLIA_BASE_URL: " https://eth-sepolia.g.alchemy.com/v2/ ",
+        ALCHEMY_API_KEY: " key\n",
       }),
     ).toEqual([
       {
         name: "mainnet",
         chainId: 1,
-        rpcUrl: "https://eth-mainnet.g.alchemy.com/v2/key",
+        // the key travels as a header, never in the URL
+        rpcUrl: "https://eth-mainnet.g.alchemy.com/v2",
+        rpcHeaders: { Authorization: "Bearer key" },
       },
       {
         name: "sepolia",
         chainId: 11155111,
-        rpcUrl: "https://rpc.test/sepolia",
+        rpcUrl: "https://eth-sepolia.g.alchemy.com/v2",
+        rpcHeaders: { Authorization: "Bearer key" },
       },
     ]);
-    // A base URL without the key never yields an endpoint (fails closed);
-    // the legacy full-URL variable is the fallback.
+    // A complete endpoint URL is not read, and a URL without the key never
+    // yields an endpoint: the network fails closed.
     expect(
       networksFromEnv({
-        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2/",
-        ETH_RPC_MAINNET_URL: "https://rpc.test/legacy",
+        ETH_RPC_MAINNET_BASE_URL: "https://eth-mainnet.g.alchemy.com/v2",
+        ETH_RPC_MAINNET_URL: "https://rpc.test/v2/key",
+        ETH_RPC_SEPOLIA_URL: "https://rpc.test/v2/key",
       }),
-    ).toEqual([
-      { name: "mainnet", chainId: 1, rpcUrl: "https://rpc.test/legacy" },
-    ]);
+    ).toEqual([]);
   });
 
   it("reports a malformed DID as invalidDid JSON with exit 1", async () => {

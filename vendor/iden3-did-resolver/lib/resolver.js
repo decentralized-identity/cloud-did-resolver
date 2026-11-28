@@ -165,10 +165,13 @@ export function getResolver(options) {
         return new TextDecoder().decode(bytes);
     }
     /** Batched eth_calls; reverts surface per-call, transport errors throw. */
-    async function ethCalls(rpcUrl, contract, payloads) {
-        const response = await fetch(rpcUrl, {
+    async function ethCalls(network, contract, payloads) {
+        const response = await fetch(network.rpcUrl, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: {
+                ...(network.rpcHeaders ?? {}),
+                "content-type": "application/json",
+            },
             body: JSON.stringify(payloads.map((data, index) => ({
                 jsonrpc: "2.0",
                 id: index,
@@ -239,7 +242,7 @@ export function getResolver(options) {
                 // rotated or revoked identity state.
                 return errorResult("notConfigured", `network \`${networkKey}\` is not configured`);
             }
-            const [stateOutcome, proofOutcome] = await ethCalls(configured.rpcUrl, stateContract, [
+            const [stateOutcome, proofOutcome] = await ethCalls(configured, stateContract, [
                 "0x" + SEL_STATE_INFO_BY_ID + uint256Word(id),
                 "0x" + SEL_GIST_PROOF + uint256Word(id),
             ]);
@@ -276,7 +279,9 @@ export function getResolver(options) {
             while (siblings.length > 0 && siblings[siblings.length - 1] === 0n) {
                 siblings.pop();
             }
-            const [rootInfoOutcome] = await ethCalls(configured.rpcUrl, stateContract, ["0x" + SEL_GIST_ROOT_INFO + uint256Word(gistRoot)]);
+            const [rootInfoOutcome] = await ethCalls(configured, stateContract, [
+                "0x" + SEL_GIST_ROOT_INFO + uint256Word(gistRoot),
+            ]);
             if (!rootInfoOutcome.result) {
                 throw new ResolutionError("networkError", String(rootInfoOutcome.revertMessage ?? "GIST root unavailable").slice(0, 160));
             }

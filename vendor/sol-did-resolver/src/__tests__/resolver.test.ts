@@ -261,6 +261,44 @@ describe("did:sol generative resolution", () => {
     expect(result.didResolutionMetadata.error).toBeUndefined();
     expect(result.didDocument?.id).toBe(`did:sol:${AUTHORITY}`);
   });
+
+  it("sends a cluster's rpcHeaders with the RPC request and keeps the URL as given", async () => {
+    const fetchMock = stubRpc([null, null], "https://devnet.rpc.test/v2");
+    const registry = getResolver({
+      rpcUrls: {
+        mainnet: "https://mainnet.rpc.test/v2",
+        devnet: "https://devnet.rpc.test/v2",
+      },
+      // devnet only: a cluster's headers never go to another cluster
+      rpcHeaders: { devnet: { Authorization: "Bearer secret-token" } },
+    });
+    const result = await registry.sol(
+      DEVNET_DID,
+      null as never,
+      null as never,
+      {},
+    );
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [input, init] = fetchMock.mock.calls[0];
+    const headers = new Headers(init?.headers);
+    expect(headers.get("authorization")).toBe("Bearer secret-token");
+    expect(headers.get("content-type")).toBe("application/json");
+    // the key travels in the header only
+    expect(String(input)).not.toContain("secret-token");
+    expect(String(init?.body)).not.toContain("secret-token");
+
+    const mainnetMock = stubRpc([null, null], "https://mainnet.rpc.test/v2");
+    await registry.sol(
+      `did:sol:${AUTHORITY}`,
+      null as never,
+      null as never,
+      {},
+    );
+    expect(
+      new Headers(mainnetMock.mock.calls[0][1]?.headers).get("authorization"),
+    ).toBeNull();
+  });
 });
 
 // ── Input handling & fail-closed ────────────────────────────────────────────
