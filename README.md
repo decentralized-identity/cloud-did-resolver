@@ -668,8 +668,9 @@ config — the full required/optional table is below, and
 Godiddy requires an API key, kept as a **secret** (never committed):
 
 ```bash
-# production
-wrangler secret put GODIDDY_API_KEY
+# production — name the Worker: without --name or --config, wrangler puts the
+# secret on the Worker of whichever folder the command runs in
+wrangler secret put GODIDDY_API_KEY --name thisdid-resolver
 wrangler secret put GODIDDY_API_KEY --config probe/wrangler.jsonc   # probe worker's own copy
 
 # local dev — copy the template and fill it in (.dev.vars is gitignored)
@@ -677,7 +678,8 @@ cp .dev.vars.example .dev.vars
 ```
 
 Without a `GODIDDY_API_KEY`, the Godiddy step is skipped (401) and the chain falls through to the
-next resolver, so resolution still works for methods Archon or ThisDID can serve.
+next resolver, so resolution still works for methods Archon or ThisDID can serve. Only the
+resolver and the probe read this key; no driver Worker needs it.
 
 The mother and probe Workers bind privately to all twenty-four driver services declared in their
 respective `services` arrays. Per-driver configuration (each on that driver Worker's own config —
