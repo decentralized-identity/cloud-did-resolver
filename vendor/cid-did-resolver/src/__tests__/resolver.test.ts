@@ -281,12 +281,15 @@ describe("did:cid version options", () => {
     "2026-02-30T00:00:00Z",
     "2026-02-03T00:00:00.000Z",
     "2026-02-03T00:00:00+00:00",
-  ])("refuses versionTime %s instead of answering with the latest version", async (versionTime) => {
-    stubExport({ [ARCHON_NODE_DID]: liveEvents() });
-    const result = await resolve(ARCHON_NODE_DID, { versionTime });
-    expect(result.didResolutionMetadata.error).toBe("invalidOptions");
-    expect(result.didDocument).toBeNull();
-  });
+  ])(
+    "refuses versionTime %s instead of answering with the latest version",
+    async (versionTime) => {
+      stubExport({ [ARCHON_NODE_DID]: liveEvents() });
+      const result = await resolve(ARCHON_NODE_DID, { versionTime });
+      expect(result.didResolutionMetadata.error).toBe("invalidOptions");
+      expect(result.didDocument).toBeNull();
+    },
+  );
 
   it.each(["1abc", "-1", "1.5", ""])(
     "refuses versionSequence %j",

@@ -734,7 +734,9 @@ describe("history linkage and envelopes (fail closed)", () => {
     const bySequence = await resolve(did, { versionSequence: "2" });
     expect(bySequence.didDocumentMetadata.versionId).toBe(await opCid(one));
     // The same instant as T1, in the form DID Resolution §3.1 allows (no fractional seconds).
-    const byTime = await resolve(did, { versionTime: T1.replace(".000Z", "Z") });
+    const byTime = await resolve(did, {
+      versionTime: T1.replace(".000Z", "Z"),
+    });
     expect(byTime.didDocumentMetadata.versionId).toBe(await opCid(one));
     await expectRefused(did, "operation 2");
   });
