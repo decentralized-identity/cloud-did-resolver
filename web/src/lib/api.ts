@@ -36,6 +36,8 @@ export interface ResultView {
   verification?: {
     status: "match" | "mismatch" | "unverified";
     provider?: string;
+    /** Why the result is unverified or mismatched (src/resolvers/verify.ts). */
+    reason?: string;
   };
   controllerShort: string;
   created: string;

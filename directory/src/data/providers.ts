@@ -19,13 +19,13 @@ export const PROVIDERS: ProviderProfile[] = [
     baseUrl: "https://thisdid.com/1.0/identifiers/",
     auth: "Open — no key",
     summary:
-      "Twenty-four isolated TypeScript driver Workers — the first hop of every routing chain, probation-verified against redundant upstreams while new.",
+      "Twenty-five isolated TypeScript driver Workers — the first hop for every method they serve, probation-verified against redundant upstreams while new.",
     methods: sorted(LOCAL_DRIVER_METHODS),
     links: [
       { label: "Resolver", url: "https://thisdid.com" },
       {
         label: "Driver source",
-        url: "https://github.com/decentralized-identity/thisdid/tree/main/src/driver-workers",
+        url: "https://github.com/decentralized-identity/cloud-did-resolver/tree/main/src/driver-workers",
       },
     ],
   },

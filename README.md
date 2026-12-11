@@ -1,16 +1,19 @@
 # ThisDID
 
-**ThisDID.com** is a [W3C DID Core](https://www.w3.org/TR/did-core/)-conformant
-[DIF](https://identity.foundation/) Universal DID Resolver: one endpoint that resolves any
-Decentralized Identifier and returns a unified, DID Core- and DIF-conformant resolution result.
+**ThisDID.com** is a [DIF](https://identity.foundation/) Universal DID Resolver built on
+[W3C DID Core v1.0](https://www.w3.org/TR/2022/REC-did-core-20220719/): one endpoint that resolves any Decentralized
+Identifier and returns one unified DID resolution result through the DIF Universal Resolver HTTP
+interface. Which version of the W3C DID Resolution specification it follows is set out in
+[DID Resolution version](#did-resolution-version).
 
-A smart **routing engine** matches every DID to the appropriate method driver: **twenty-four
+A smart **routing engine** matches every DID to the appropriate method driver: **twenty-five
 methods resolve inside ThisDID itself** through isolated TypeScript DID Resolver Workers, and the long tail
 is routed to redundant upstream Universal Resolvers with failover. Newly added TS Universal Resolver drivers run
 under a **verification guarantee** — wherever an independent upstream can resolve the method,
 every resolution is double-checked in parallel against it until the driver's live match-rate
 earns its graduation (methods no upstream serves are honestly stamped `unverified`). A connected **probe
-sub-worker** health-checks every route with real canary DID resolutions every five minutes, feeding the
+sub-worker** health-checks every route every five minutes, with real canary DID resolutions wherever a
+canary exists (Godiddy is checked through its health endpoint instead), feeding the
 engine live per-resolver health (surfaced at [`/status`](https://thisdid.com/status)). The same
 gateway Worker serves the landing SPA and the JSON resolver API from a single origin via content
 negotiation.
@@ -31,10 +34,12 @@ authoritative specifications and projects:
   [resolution](https://www.w3.org/TR/did-core/#resolution) are directly relevant to ThisDID. The
   [DID Core v1.1 editor's draft](https://w3c.github.io/did/) tracks ongoing work toward the next
   version and is not yet a W3C Recommendation.
-- **[DID Resolution v0.3](https://www.w3.org/TR/did-resolution/)** — the latest published W3C
-  Working Draft defining DID resolution and DID URL dereferencing algorithms, resolution options,
-  resolution metadata, DID document metadata, error handling, result structures, and HTTP(S)
-  bindings.
+- **[DID Resolution v1.0](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/)** — the W3C
+  Candidate Recommendation Draft of 30 November 2026, the
+  [latest published version](https://www.w3.org/TR/did-resolution/): DID resolution, DID URL
+  dereferencing, resolution options, resolution metadata, DID document metadata, error handling,
+  result structures, and the HTTP(S) binding. ThisDID does not conform to it yet; see
+  [DID Resolution version](#did-resolution-version).
 - **[DID Resolution Extensions](https://www.w3.org/TR/did-extensions-resolution/)** — the W3C
   registry for extension parameters and metadata used by DID resolution implementations.
 - **[Decentralized Identifier Extensions](https://www.w3.org/TR/did-extensions/)** — the W3C index
@@ -43,8 +48,11 @@ authoritative specifications and projects:
   methods (the extensions document holding the method table itself). Every method profile in the
   [ThisDID Directory](https://thisdid.com/directory) links to this registry as its cross-check
   reference.
-- **[DID Specification Registries](https://www.w3.org/TR/did-spec-registries/)** — the W3C registry
-  of known DID ecosystem properties, values, parameters, representations, and DID methods.
+- **[DID Specification Registries](https://www.w3.org/TR/2024/NOTE-did-spec-registries-20240429/)** —
+  the W3C Group Note last published on 29 April 2024; its undated address now redirects to
+  Decentralized Identifier Extensions, above. Its
+  [§10.2](https://www.w3.org/TR/2024/NOTE-did-spec-registries-20240429/#error) lists the camelCase
+  resolution error values (`invalidDid`, `notFound`, `methodNotSupported`, …) that ThisDID returns today.
 - **[DIF Universal Resolver](https://github.com/decentralized-identity/universal-resolver)** — the
   DIF resolver architecture and driver ecosystem behind the interoperable
   `GET /1.0/identifiers/{did}` interface implemented by ThisDID.
@@ -61,18 +69,50 @@ current routing chain makes an explicit, independently testable claim of full DI
 conformance, so the table does not infer such a claim merely from accepting or returning a DID
 document that uses draft-compatible properties.
 
-| Resolver route                                                        | DID Core v1.0 | DID Core v1.1 draft | Basis for this classification                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------------------------------- | ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **TypeScript DID Resolver**                                           | **Supported** | **Not claimed**     | The DIF [`did-resolver`](https://github.com/decentralized-identity/did-resolver) core used by each isolated driver Worker models the v1 DID context, DID documents, resolution metadata, and the DID Core resolution result. Actual method behavior also depends on its published or vendored method package. |
-| **[GoPlausible](https://goplausible.com)**                            | **Supported** | **Not claimed**     | Its public Universal Resolver uses the DIF-compatible [`/api/1.0/identifiers`](https://goplausible.xyz/api/1.0/identifiers) interface and returns DID Core v1 resolution results for the `did:algo` and `did:nfd` routes used here.                                                                           |
-| **[Godiddy](https://docs.godiddy.com/apis/universal-resolver/index)** | **Supported** | **Not claimed**     | Godiddy documents a DIF Universal Resolver implementation with DID resolution results and DID document representations; its examples use the DID v1 context. Its documentation does not declare DID Core v1.1 draft conformance.                                                                              |
-| **[Archon](https://archon.technology/specs)**                         | **Supported** | **Not claimed**     | Archon documents DID Core-conformant DID documents and metadata plus the Universal Resolver [`/1.0/identifiers/{did}`](https://resolver.archon.technology/1.0/identifiers/did:web:example.com) interface. Its documentation does not declare DID Core v1.1 draft conformance.                                 |
+| Resolver route                                                        | DID Core v1.0 | DID Core v1.1 draft | Basis for this classification                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------- | ------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **TypeScript DID Resolver**                                           | **Supported** | **Not claimed**     | The DIF [`did-resolver`](https://github.com/decentralized-identity/did-resolver) core used by each isolated driver Worker models the v1 DID context, DID documents, resolution metadata, and the DID Core resolution result. Actual method behavior also depends on its published or vendored method package.    |
+| **[GoPlausible](https://goplausible.com)**                            | **Supported** | **Not claimed**     | Its public Universal Resolver uses the DIF-compatible [`/api/1.0/identifiers`](https://goplausible.xyz/api/1.0/identifiers/did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I) interface and returns DID Core v1 resolution results for the `did:algo` and `did:nfd` routes used here.          |
+| **[Godiddy](https://docs.godiddy.com/apis/universal-resolver/index)** | **Supported** | **Not claimed**     | Godiddy documents a DIF Universal Resolver implementation with DID resolution results and DID document representations; its examples use the DID v1 context. Its documentation does not declare DID Core v1.1 draft conformance.                                                                                 |
+| **[Archon](https://archon.technology/specs)**                         | **Supported** | **Not claimed**     | Archon documents DID Core-conformant DID documents and metadata plus the Universal Resolver [`/1.0/identifiers/{did}`](https://resolver.archon.technology/1.0/identifiers/did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff) interface. Its documentation does not declare DID Core v1.1 draft conformance. |
 
 “Not claimed” does not mean that a resolver must reject every document using a feature appearing
 in the v1.1 draft. It means that ThisDID has found no provider declaration or conformance evidence
 that justifies advertising complete support for that evolving draft. This table should be updated
 when DID Core v1.1 reaches a stable W3C publication or a provider publishes a versioned support
 statement and corresponding tests.
+
+<a id="did-resolution-version"></a>
+
+#### DID Resolution version
+
+W3C has published DID Resolution 80 times since the First Public Working Draft of 28 November 2024
+([publication history](https://www.w3.org/standards/history/did-resolution/)). Drafts from
+3 December 2024 to 16 July 2026 carried the title "v0.3", later ones "v1". The current version is the
+[Candidate Recommendation Draft of 30 November 2026](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/).
+
+**ThisDID today follows the drafts published before 29 May 2025**, for example the
+[Working Draft of 22 May 2025](https://www.w3.org/TR/2025/WD-did-resolution-20250522/), not v1.0:
+
+- errors are camelCase strings (`notFound`); v1.0 uses objects whose `type` is a URL
+  (`https://www.w3.org/ns/did#NOT_FOUND`);
+- the full result is labelled `application/ld+json;profile="https://w3id.org/did-resolution"`; v1.0
+  uses `application/did-resolution` and returns the bare DID document for a DID document media type;
+- DID URLs are accepted at `/1.0/identifiers`; v1.0's `resolve` takes a DID only;
+- resolution options sent in the HTTP query string are not read.
+
+Bringing ThisDID to v1.0 is planned; this section changes when it ships.
+
+**The upstream resolvers ThisDID falls back to** were checked on 11 December 2026. None states a
+dated version of the specification, and none follows v1.0 in full. ThisDID never forwards an
+upstream's response: every answer is rebuilt into ThisDID's own result format.
+
+| Route       | Software                         | Observed behaviour                                                                                                                                                                        |
+| ----------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GoPlausible | GoPlausible's resolver           | did:algo errors are v1.0 error objects with their HTTP statuses; responses are `application/json` whatever the `Accept`; resolution options are not read                                  |
+| Godiddy     | DIF Universal Resolver (Godiddy) | error objects whose `type` is a short name (`NOT_FOUND`), not a URL; `application/did-resolution`; version options honoured (checked for did:cheqd); a deactivated DID keeps its document |
+| Archon      | DIF Universal Resolver           | the same shapes as Godiddy; version options are not honoured                                                                                                                              |
+| OYD         | oydid uniresolver plugin 0.5.2   | results are `application/ld+json`; every failure is `{"error":"not found"}` with HTTP 404; resolution options are not read                                                                |
 
 ---
 
@@ -144,17 +184,18 @@ metadata apply regardless of which resolver flavor succeeds.
 │                     ├─ TypeScript DID Resolver → private Service Bindings    │
 │                     ├─ goplausible → goplausible.xyz (upstream, open)        │
 │                     ├─ godiddy     → api.godiddy.com (upstream, API key)     │
-│                     └─ archon      → resolver.archon.technology (upstream)   │
+│                     ├─ archon      → resolver.archon.technology (upstream)   │
+│                     └─ oyd         → resolver.ownyourdata.eu (did:oyd only)  │
 └──────────────────────────────────────────────────────────────────────────────┘
         ▲ static assets = web/dist (Vite + React + TS SPA, deployable as Pages)
         ▲ vendor/did-resolver = DIF did-resolver core (git submodule)
 
         DRIVER_WEB   DRIVER_KEY   DRIVER_PKH   DRIVER_PEER   DRIVER_ETHR
         DRIVER_WEBVH   DRIVER_PLC   DRIVER_EBSI   DRIVER_NEAR   DRIVER_JWK
-        … (abbreviated — 24 bindings total, one per driver in the table below)
+        … (abbreviated — 25 bindings total, one per driver in the table below)
              │            │             │             │
              ▼            ▼             ▼             ▼
-        twenty-four independently deployed private driver Workers (src/driver-workers/)
+        twenty-five independently deployed private driver Workers (src/driver-workers/)
 
 ┌──────────────── thisdid-probe (probe/, connected sub-worker) ────────────────┐
 │  cron `*/5 * * * *` →  one canary DID resolution round per route every 5 min │
@@ -177,37 +218,38 @@ metadata apply regardless of which resolver flavor succeeds.
 
 ### Isolated TypeScript driver Workers
 
-The mother Worker does not bundle the twenty-four driver packages. Each one is built and
+The mother Worker does not bundle the driver packages. Each one is built and
 deployed as its own private Cloudflare Worker, with `workers.dev` and preview URLs disabled. The
 mother invokes only the selected method Worker through a Service Binding; Cloudflare starts or
 reuses that deployed isolate on demand.
 
-| DID method      | Service binding    | Private Worker             | Resolver package                                                                                         | Resolution model                                                                                       | Configuration                                                  |
-| --------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `did:web`       | `DRIVER_WEB`       | `thisdid-driver-web`       | `@thisdid/web-did-resolver@1.0.0` (wrapper of the forked `web-did-resolver@2.0.32`)                      | HTTPS DID document                                                                                     | None                                                           |
-| `did:key`       | `DRIVER_KEY`       | `thisdid-driver-key`       | `@thisdid/key-did-resolver@1.0.0` (wrapper of the forked js-did `key-did-resolver@4.0.0`)                | Deterministic, offline                                                                                 | None                                                           |
-| `did:pkh`       | `DRIVER_PKH`       | `thisdid-driver-pkh`       | `@thisdid/pkh-did-resolver@1.0.0` (wrapper of the forked js-did `pkh-did-resolver@2.0.0`)                | Deterministic CAIP-10                                                                                  | None                                                           |
-| `did:peer`      | `DRIVER_PEER`      | `thisdid-driver-peer`      | `@thisdid/peer-did-resolver@1.0.0` (wrapper of the forked `peer-did-resolver@2.0.0` + `did-peer@0.0.22`) | Deterministic, offline                                                                                 | None                                                           |
-| `did:ethr`      | `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (wrapper of the forked `ethr-did-resolver@14.1.2`)                    | ERC-1056 via EVM RPC                                                                                   | Mainnet/Sepolia RPC Worker secrets                             |
-| `did:webvh`     | `DRIVER_WEBVH`     | `thisdid-driver-webvh`     | `@thisdid/webvh-did-resolver@1.0.0` (vendored wrapper of `didwebvh-ts`)                                  | Verifiable `did.jsonl` history over HTTPS                                                              | None                                                           |
-| `did:plc`       | `DRIVER_PLC`       | `thisdid-driver-plc`       | `@thisdid/plc-did-resolver@1.0.0` (vendored wrapper of `@atproto/identity`)                              | PLC directory over HTTPS                                                                               | `PLC_DIRECTORY_URL` var (default `https://plc.directory`)      |
-| `did:ebsi`      | `DRIVER_EBSI`      | `thisdid-driver-ebsi`      | `@cef-ebsi/ebsi-did-resolver@4.1.0`                                                                      | EBSI DID registry API                                                                                  | `EBSI_DID_REGISTRY` var (pilot registry)                       |
-| `did:jwk`       | `DRIVER_JWK`       | `thisdid-driver-jwk`       | `@thisdid/jwk-did-resolver@1.0.0` (vendored, zero-dep)                                                   | Deterministic, offline                                                                                 | None                                                           |
-| `did:cheqd`     | `DRIVER_CHEQD`     | `thisdid-driver-cheqd`     | `@thisdid/cheqd-did-resolver@1.0.0` (vendored, zero-dep)                                                 | cheqd's official resolver over HTTPS                                                                   | `CHEQD_RESOLVER_URL` var (official default)                    |
-| `did:dns`       | `DRIVER_DNS`       | `thisdid-driver-dns`       | `@thisdid/dns-did-resolver@1.0.0` (vendored)                                                             | DNS-over-HTTPS + offline did:key                                                                       | `DOH_URL` var (Cloudflare default)                             |
-| `did:ens`       | `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored, ethers v6)                                                  | ENS via Ethereum JSON-RPC                                                                              | Mainnet RPC Worker secret                                      |
-| `did:near`      | `DRIVER_NEAR`      | `thisdid-driver-near`      | `@thisdid/near-did-resolver@1.0.0` (vendored)                                                            | NEAR JSON-RPC                                                                                          | RPC endpoint vars; optional registry contract vars             |
-| `did:cid`       | `DRIVER_CID`       | `thisdid-driver-cid`       | `@thisdid/cid-did-resolver@1.0.0` (vendored, chain-verifying)                                            | Archon Gatekeeper event chain, every operation signature re-verified by ThisDID itself                 | `CID_GATEKEEPER_URL` var (Archon default)                      |
-| `did:sol`       | `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (vendored, clean-room)                                                 | Both sol-did programs in one Solana RPC round-trip; generative fallback                                | `SOL_RPC_{MAINNET,DEVNET,TESTNET}_URL` secrets                 |
-| `did:iden3`     | `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (vendored, clean-room)                                               | iden3 State contract over EVM RPC (`eth_call`)                                                         | `IDEN3_RPC_POLYGON_{MAIN,AMOY}_URL` secrets                    |
-| `did:polygonid` | `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` (ID type-byte enforced)                                               | Privado ID on the same State-contract engine                                                           | `POLYGONID_RPC_POLYGON_{MAIN,AMOY}_URL` secrets                |
-| `did:hedera`    | `DRIVER_HEDERA`    | `thisdid-driver-hedera`    | `@thisdid/hedera-did-resolver@1.0.0` (vendored, clean-room)                                              | HCS topic events via public mirror REST — every message Ed25519-verified; bounded, fail-closed history | Keyless; optional `HEDERA_MIRROR_{MAINNET,TESTNET}_URL` vars   |
-| `did:xrpl`      | `DRIVER_XRPL`      | `thisdid-driver-xrpl`      | `@thisdid/xrpl-did-resolver@1.0.0` (vendored, clean-room)                                                | Native XLS-40 `DID` ledger entries via one `ledger_entry` call; authored documents usability-validated | Keyless; optional `XRPL_RPC_{MAINNET,TESTNET,DEVNET}_URL` vars |
-| `did:iota`      | `DRIVER_IOTA`      | `thisdid-driver-iota`      | `@thisdid/iota-did-resolver@1.0.0` (vendored, clean-room)                                                | Identity Move objects via one `iota_getObject` call, chain-identifier-asserted, unpacked offline       | Keyless; optional `IOTA_RPC_{MAINNET,TESTNET,DEVNET}_URL` vars |
-| `did:empe`      | `DRIVER_EMPE`      | `thisdid-driver-empe`      | `@thisdid/empe-did-resolver@1.0.0` (vendored, clean-room)                                                | Empeiria `x/diddoc` via one GET `abci_query`, protobuf-decoded offline (no public mainnet yet)         | Keyless; `EMPE_RPC_{MAINNET,TESTNET}_URL` vars                 |
-| `did:dht`       | `DRIVER_DHT`       | `thisdid-driver-dht`       | `@thisdid/dht-did-resolver@1.0.0` (vendored, clean-room)                                                 | BEP44-signed DNS packets via a Pkarr relay — every payload Ed25519-verified against the DID's own key  | Keyless; optional `DHT_RELAY_URLS` var                         |
-| `did:tz`        | `DRIVER_TZ`        | `thisdid-driver-tz`        | `@thisdid/tz-did-resolver@1.0.0` (vendored, clean-room)                                                  | Tezos layer-1 derivation, offline; revealed keys included only after BLAKE2b re-derivation via TzKT    | Keyless; optional `TZ_TZKT_{MAINNET,SHADOWNET}_URL` vars       |
-| `did:ion`       | `DRIVER_ION`       | `thisdid-driver-ion`       | `@thisdid/ion-did-resolver@1.0.0` (vendored, clean-room)                                                 | Long-form Sidetree DIDs fully verified offline; short-form `notConfigured` (no public ION node exists) | Optional `ION_RESOLUTION_ENDPOINT` var (deliberately unset)    |
+| DID method      | Service binding    | Private Worker             | Resolver package                                                                                         | Resolution model                                                                                                                                                 | Configuration                                                  |
+| --------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `did:web`       | `DRIVER_WEB`       | `thisdid-driver-web`       | `@thisdid/web-did-resolver@1.0.0` (wrapper of the forked `web-did-resolver@2.0.32`)                      | HTTPS DID document                                                                                                                                               | None                                                           |
+| `did:key`       | `DRIVER_KEY`       | `thisdid-driver-key`       | `@thisdid/key-did-resolver@1.0.0` (wrapper of the forked js-did `key-did-resolver@4.0.0`)                | Deterministic, offline                                                                                                                                           | None                                                           |
+| `did:pkh`       | `DRIVER_PKH`       | `thisdid-driver-pkh`       | `@thisdid/pkh-did-resolver@1.0.0` (wrapper of the forked js-did `pkh-did-resolver@2.0.0`)                | Deterministic CAIP-10                                                                                                                                            | None                                                           |
+| `did:peer`      | `DRIVER_PEER`      | `thisdid-driver-peer`      | `@thisdid/peer-did-resolver@1.0.0` (wrapper of the forked `peer-did-resolver@2.0.0` + `did-peer@0.0.22`) | Deterministic, offline                                                                                                                                           | None                                                           |
+| `did:ethr`      | `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (wrapper of the forked `ethr-did-resolver@14.1.2`)                    | ERC-1056 via EVM RPC                                                                                                                                             | Mainnet/Sepolia RPC Worker secrets                             |
+| `did:webvh`     | `DRIVER_WEBVH`     | `thisdid-driver-webvh`     | `@thisdid/webvh-did-resolver@1.0.0` (vendored wrapper of `didwebvh-ts`)                                  | Verifiable `did.jsonl` history over HTTPS                                                                                                                        | None                                                           |
+| `did:plc`       | `DRIVER_PLC`       | `thisdid-driver-plc`       | `@thisdid/plc-did-resolver@1.0.0` (vendored wrapper of `@atproto/identity`)                              | PLC directory over HTTPS                                                                                                                                         | `PLC_DIRECTORY_URL` var (default `https://plc.directory`)      |
+| `did:ebsi`      | `DRIVER_EBSI`      | `thisdid-driver-ebsi`      | `@cef-ebsi/ebsi-did-resolver@4.1.0`                                                                      | EBSI DID registry API                                                                                                                                            | `EBSI_DID_REGISTRY` var (pilot registry)                       |
+| `did:jwk`       | `DRIVER_JWK`       | `thisdid-driver-jwk`       | `@thisdid/jwk-did-resolver@1.0.0` (vendored, zero-dep)                                                   | Deterministic, offline                                                                                                                                           | None                                                           |
+| `did:cheqd`     | `DRIVER_CHEQD`     | `thisdid-driver-cheqd`     | `@thisdid/cheqd-did-resolver@1.0.0` (vendored, zero-dep)                                                 | cheqd's official resolver over HTTPS                                                                                                                             | `CHEQD_RESOLVER_URL` var (official default)                    |
+| `did:dns`       | `DRIVER_DNS`       | `thisdid-driver-dns`       | `@thisdid/dns-did-resolver@1.0.0` (vendored)                                                             | DNS-over-HTTPS + offline did:key                                                                                                                                 | `DOH_URL` var (Cloudflare default)                             |
+| `did:ens`       | `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored, ethers v6)                                                  | ENS via Ethereum JSON-RPC                                                                                                                                        | Mainnet RPC Worker secret                                      |
+| `did:near`      | `DRIVER_NEAR`      | `thisdid-driver-near`      | `@thisdid/near-did-resolver@1.0.0` (vendored)                                                            | NEAR JSON-RPC                                                                                                                                                    | RPC endpoint vars; optional registry contract vars             |
+| `did:cid`       | `DRIVER_CID`       | `thisdid-driver-cid`       | `@thisdid/cid-did-resolver@1.0.0` (vendored, chain-verifying)                                            | Archon Gatekeeper event chain, every operation signature re-verified by ThisDID itself                                                                           | `CID_GATEKEEPER_URL` var (Archon default)                      |
+| `did:sol`       | `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (vendored, clean-room)                                                 | Both sol-did programs in one Solana RPC round-trip; generative fallback                                                                                          | `SOL_RPC_{MAINNET,DEVNET,TESTNET}_URL` secrets                 |
+| `did:iden3`     | `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (vendored, clean-room)                                               | iden3 State contract over EVM RPC (`eth_call`)                                                                                                                   | `IDEN3_RPC_POLYGON_{MAIN,AMOY}_URL` secrets                    |
+| `did:polygonid` | `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` (ID type-byte enforced)                                               | Privado ID on the same State-contract engine                                                                                                                     | `POLYGONID_RPC_POLYGON_{MAIN,AMOY}_URL` secrets                |
+| `did:hedera`    | `DRIVER_HEDERA`    | `thisdid-driver-hedera`    | `@thisdid/hedera-did-resolver@1.0.0` (vendored, clean-room)                                              | HCS topic events via public mirror REST — every message Ed25519-verified; bounded, fail-closed history                                                           | Keyless; optional `HEDERA_MIRROR_{MAINNET,TESTNET}_URL` vars   |
+| `did:xrpl`      | `DRIVER_XRPL`      | `thisdid-driver-xrpl`      | `@thisdid/xrpl-did-resolver@1.0.0` (vendored, clean-room)                                                | Native XLS-40 `DID` ledger entries via one `ledger_entry` call; authored documents usability-validated                                                           | Keyless; optional `XRPL_RPC_{MAINNET,TESTNET,DEVNET}_URL` vars |
+| `did:iota`      | `DRIVER_IOTA`      | `thisdid-driver-iota`      | `@thisdid/iota-did-resolver@1.0.0` (vendored, clean-room)                                                | Identity Move objects via one `iota_getObject` call, chain-identifier-asserted, unpacked offline                                                                 | Keyless; optional `IOTA_RPC_{MAINNET,TESTNET,DEVNET}_URL` vars |
+| `did:empe`      | `DRIVER_EMPE`      | `thisdid-driver-empe`      | `@thisdid/empe-did-resolver@1.0.0` (vendored, clean-room)                                                | Empeiria `x/diddoc` via one GET `abci_query`, protobuf-decoded offline (no public mainnet yet)                                                                   | Keyless; `EMPE_RPC_{MAINNET,TESTNET}_URL` vars                 |
+| `did:dht`       | `DRIVER_DHT`       | `thisdid-driver-dht`       | `@thisdid/dht-did-resolver@1.0.0` (vendored, clean-room)                                                 | BEP44-signed DNS packets via a Pkarr relay — every payload Ed25519-verified against the DID's own key                                                            | Keyless; optional `DHT_RELAY_URLS` var                         |
+| `did:tz`        | `DRIVER_TZ`        | `thisdid-driver-tz`        | `@thisdid/tz-did-resolver@1.0.0` (vendored, clean-room)                                                  | Tezos layer-1 derivation, offline; revealed keys included only after BLAKE2b re-derivation via TzKT                                                              | Keyless; optional `TZ_TZKT_{MAINNET,SHADOWNET}_URL` vars       |
+| `did:ion`       | `DRIVER_ION`       | `thisdid-driver-ion`       | `@thisdid/ion-did-resolver@1.0.0` (vendored, clean-room)                                                 | Long-form Sidetree DIDs fully verified offline; short-form `notConfigured` (no public ION node exists)                                                           | Optional `ION_RESOLUTION_ENDPOINT` var (deliberately unset)    |
+| `did:oyd`       | `DRIVER_OYD`       | `thisdid-driver-oyd`       | `@thisdid/oyd-did-resolver@1.0.0` (vendored, transliterated from the OYDID reference resolver)           | OYDID document and log from the oydid repository (`https://oydid.ownyourdata.eu` by default); identifier and log hashes and the Ed25519 chain checked by ThisDID | None                                                           |
 
 Every driver Worker registers a DIF `getResolver()` package directly, and the ThisDID-custodied
 `@thisdid/*` packages live vendored under `vendor/`. Two families:
@@ -258,7 +300,9 @@ Every driver Worker registers a DIF `getResolver()` package directly, and the Th
   [`@thisdid/ion-did-resolver`](vendor/ion-did-resolver/README.md) (long-form Sidetree DIDs
   verified fully offline — suffix and delta hashes over canonicalized create data; short-form
   deliberately reports `notConfigured` since no public ION node exists, and the chain falls
-  through to upstreams).
+  through to upstreams), and [`@thisdid/oyd-did-resolver`](vendor/oyd-did-resolver/README.md) (a
+  transliteration of the OYDID reference resolver's read path: the identifier and log hashes and
+  the Ed25519 signature chain are checked by ThisDID itself).
 
 Per the vendoring convention every vendored package records its method scope, trust model,
 fail-closed behavior, test-vector provenance, and exit criteria back to upstream in its README.
@@ -266,7 +310,7 @@ Drivers report `notConfigured` for missing per-network configuration (the mother
 transport-class failure and continues the chain) and method-specific fail-closed codes — e.g.
 hedera's `resourceLimitExceeded` — rather than composing from partial data.
 
-All twenty-four Workers use the vendored DIF TypeScript `did-resolver` core and the same versioned
+All twenty-five Workers use the vendored DIF TypeScript `did-resolver` core and the same versioned
 internal request/response contract. The mother retains generic DID validation, timeouts,
 returned-document ID validation, health-aware fallback, public metadata, rate limiting, and
 analytics. A driver never chooses another provider or records analytics itself.
@@ -298,8 +342,9 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   (a chain-verifying, resolution-only Archon Gatekeeper), `did:sol` (direct Solana RPC
   reads of both sol-did programs), `did:iden3` (State-contract reads over EVM RPC), `did:polygonid` (Privado ID on
   the same engine), `did:hedera` (signature-verified HCS topics via public mirror
-  nodes), and `did:xrpl` (native XLS-40 DID ledger entries read straight from public
-  XRPL JSON-RPC — mainnet, testnet, and devnet by network-id); each Worker uses its
+  nodes), `did:xrpl` (native XLS-40 DID ledger entries read straight from public
+  XRPL JSON-RPC — mainnet, testnet, and devnet by network-id), `did:iota`, `did:empe`, `did:dht`,
+  `did:tz`, `did:ion` (long form) and `did:oyd`; each Worker uses its
   published (or vendored) package with the vendored `did-resolver` core. See
   [`src/driver-workers/`](src/driver-workers/README.md).
 - **`goplausible`** — routed to the [GoPlausible](https://goplausible.com) resolver
@@ -314,24 +359,29 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   `did:cid`** is served only by Archon's Gatekeeper API (`archon.technology/api/v1/did`,
   founder-confirmed) — the Universal Resolver deployment times out on cid, so the archon step
   switches base for that one method (`ARCHON_CID_RESOLVER`).
+- **`oyd`** — routed to OwnYourData's public OYDID resolver (`resolver.ownyourdata.eu`). Only the
+  `did:oyd` chain includes it, as the method-authoritative probation verifier and first fallback.
+  Open, no key.
 
 The chain is tried top-to-bottom; the first step that returns a usable DID document wins,
-otherwise the next step is attempted (or the last error is returned if all fail).
+otherwise the next step is attempted. When every step fails, the answer is the first definite
+error a step gave (for example `invalidDidDocument`); otherwise `unsupportedDidMethod` if a step
+said so; otherwise `rateLimited` when every step was throttled; otherwise `notFound`.
 
 #### Routing flows
 
 ```
-did:iden3:…                          any other method (did:web, did:indy, …)
-────────────                         ──────────────────────────────────────
+did:iden3 · cid · iota · tz · empe   any other method (did:web, did:indy, …)
+──────────────────────────────────   ──────────────────────────────────────
 
   ┌─────────┐  hit? ──► return        ┌─────────┐  hit? ──► return
-  │ Archon  │                         │  TS DID │
-  └────┬────┘                         │Resolver │
-       │ miss / error                 └────┬────┘
-       ▼                                   │ miss / error
-  ┌─────────┐  hit? ──► return             ▼
-  │  TS DID │                         ┌─────────┐  hit? ──► return
-  │Resolver │                         │ Godiddy │
+  │  TS DID │                         │  TS DID │
+  │Resolver │                         │Resolver │
+  └────┬────┘                         └────┬────┘
+       │ miss / error                      │ miss / error
+       ▼                                   ▼
+  ┌─────────┐  hit? ──► return        ┌─────────┐  hit? ──► return
+  │ Archon  │                         │ Godiddy │
   └────┬────┘                         └────┬────┘
        │ miss / error                      │ miss / error
        ▼                                   ▼
@@ -340,17 +390,18 @@ did:iden3:…                          any other method (did:web, did:indy, …)
   └────┬────┘                         └────┬────┘
        │ all miss                          │ all miss
        ▼                                   ▼
-   404 notFound                        404 notFound
+   error (rule above)                  error (rule above)
 ```
 
-| Method                                                                                                                                                | Chain (in order)                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `web`, `key`, `pkh`, `peer`, `ethr`, `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `sol`, `polygonid`, `hedera`, `xrpl`, `dht`, `ion` | **TypeScript DID Resolver** → Godiddy → Archon |
-| `iden3`, `cid`, `iota`, `tz`, `empe`                                                                                                                  | **TypeScript DID Resolver** → Archon → Godiddy |
-| `algo`, `nfd`                                                                                                                                         | **GoPlausible** → Godiddy → Archon             |
-| _all others_ (long tail)                                                                                                                              | Godiddy → Archon (no local driver)             |
+| Method                                                                                                                                                | Chain (in order)                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `web`, `key`, `pkh`, `peer`, `ethr`, `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `sol`, `polygonid`, `hedera`, `xrpl`, `dht`, `ion` | **TypeScript DID Resolver** → Godiddy → Archon       |
+| `iden3`, `cid`, `iota`, `tz`, `empe`                                                                                                                  | **TypeScript DID Resolver** → Archon → Godiddy       |
+| `oyd`                                                                                                                                                 | **TypeScript DID Resolver** → OYD → Godiddy → Archon |
+| `algo`, `nfd`                                                                                                                                         | **GoPlausible** → Godiddy → Archon                   |
+| _all others_ (long tail)                                                                                                                              | Godiddy → Archon (no local driver)                   |
 
-The first two rows are the twenty-four methods with implemented local TypeScript drivers (this table
+The first three rows are the twenty-five methods with implemented local TypeScript drivers (this table
 mirrors `LOCAL_DRIVER_METHODS` and `ROUTE_CHAINS` in the source). For every other advertised
 method, the `local` step reports `notConfigured` and the mother continues to its configured
 upstream providers. A method in the broader catalog describes a routing policy, not a guarantee
@@ -364,7 +415,7 @@ was resolved. Change a method's routing by editing `ROUTE_CHAINS` in the registr
 
 #### Probation double-checking (new-driver guarantee)
 
-Newly added TS Universal Resolver drivers (currently `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `cid`, `sol`, `iden3`, `polygonid`, `hedera`, `xrpl`, `iota`, `empe`, `dht`, `tz`, `ion`) carry a **New · under test**
+Newly added TS Universal Resolver drivers (currently `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `cid`, `sol`, `iden3`, `polygonid`, `hedera`, `xrpl`, `iota`, `empe`, `dht`, `tz`, `ion`, `oyd`) carry a **New · under test**
 badge and run under a guarantee mechanism **wherever an independent verifier exists**: when a
 capable upstream is configured for the method, every ThisDID resolution is executed **in parallel**
 with that redundant upstream, and the two documents' security core (document
@@ -425,13 +476,16 @@ route with **real canary DID resolutions** — not TCP checks — **every five m
 (cron `*/5 * * * *`). One canary per authoritative route, each bounded by the same 8s timeout as
 live traffic: a resolution-verified canary per TypeScript driver (`web`, `key`, `pkh`, `peer`,
 `webvh`, `plc`, `ebsi`, `jwk`, `cheqd`, `dns`, `cid`, `sol`, `iden3`, `polygonid`, `hedera`,
-`xrpl`, `iota`, `empe`, `tz`, an offline long-form `ion`, and two for `near` — an offline
+`xrpl`, `iota`, `empe`, `tz`, `oyd`, an offline long-form `ion`, and two for `near` — an offline
 implicit account plus a live mainnet RPC account; the ens canary is enabled with
 `ENS_CANARY_DID` once its RPC secret is configured, and `dht` has no default canary — no
 stable public did:dht record has survived TBD's shutdown, so `DHT_CANARY_DID` arms one once a
-continuously republished record exists), `did:algo` +
-`did:nfd` via GoPlausible, and `did:iden3` + `did:cid` via Archon (its Universal Resolver and
-its cid-only Gatekeeper fold into the same `archon` health key).
+continuously republished record exists), `did:algo` via GoPlausible (did:nfd is not probed, by the
+maintainer's decision of 2026-09-23, since it also depends on the NFD registry), `did:iden3` +
+`did:cid` via Archon (its Universal Resolver and its cid-only Gatekeeper fold into the same `archon`
+health key), and the did:oyd canary via OwnYourData's resolver. Each round also calls ThisDID's
+own `/health/outbound`, recorded as `zone:<method>`, because the probe runs outside the
+`thisdid.com` zone and cannot see the zone's settings through its direct canaries.
 **Godiddy is the one exception**: its public resolver API is quota-throttled, so a canary
 resolution both burned shared quota and misread a 429 as an outage — the probe instead checks
 Godiddy's always-on, unmetered ingress health endpoint (`GODIDDY_HEALTH`,
@@ -479,7 +533,7 @@ Requires **Node ≥ 22.12**, **npm ≥ 11**, **pnpm 11** (for the vendored packa
 `npm install -g pnpm@11`), and a recursive clone:
 
 ```bash
-git clone --recurse-submodules https://github.com/decentralized-identity/thisdid
+git clone --recurse-submodules https://github.com/decentralized-identity/cloud-did-resolver thisdid
 # Existing clone:
 git submodule update --init --recursive
 
@@ -488,7 +542,7 @@ npm run install:vendor # initializes submodules, installs the forks under vendor
 socket npm install     # installs the root Worker + web workspace (vendor/* is resolved by alias,
                        # never by npm) — plain `npm install` works too, Socket gating is the default
 npm run build          # builds the forks, then the vendored packages, then the SPA
-npm run drivers:check  # bundles all twenty-four isolated drivers without deploying
+npm run drivers:check  # bundles all twenty-five isolated drivers without deploying
 npm run check          # Worker + web typechecks, all tests, and production builds
 ```
 
@@ -513,17 +567,18 @@ by the per-package Socket scans rather than the root `npm audit`.
 ### Develop
 
 ```bash
-npm run dev            # mother Worker + twenty-four bound driver Workers + Vite SPA
+npm run dev            # mother Worker + twenty-five bound driver Workers + Vite SPA
 npm run dev:worker     # mother Worker only (drivers must already be running)
-npm run dev:drivers    # twenty-four discoverable local driver processes on ports 8791–8809 and 8811–8815
-npm run dev:web        # Vite HMR dev server on http://localhost:5173 (proxies /1.0, /methods to :8787)
+npm run dev:drivers    # twenty-five discoverable local driver processes on ports 8791–8809 and 8811–8816
+npm run dev:web        # Vite HMR dev server on http://localhost:5173 (proxies /1.0, /methods, /health,
+                       # /openapi.json, /docs, /dashboard, /data and /recent to :8787)
 npm test               # root Worker + probe + web test suites (per-package: cd vendor/<pkg> && pnpm test)
 node vendor/oyd-did-resolver/lib/bin.js did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh
                        # any driver standalone from the CLI: vendor/<method>-did-resolver/lib/bin.js
 ```
 
-`npm run dev` already starts the Vite development server. Driver processes use ports 8791–8809
-with separate inspector ports, while clients test the complete routing path through the mother API
+`npm run dev` already starts the Vite development server. Driver processes use ports 8791–8809 and
+8811–8816 with separate inspector ports, while clients test the complete routing path through the mother API
 on port 8787. For local ethr resolution, copy
 `src/driver-workers/ethr/.dev.vars.example` to `src/driver-workers/ethr/.dev.vars` and add the
 Alchemy API key. The drivers send it as an `Authorization: Bearer` header; it is never part of a
@@ -533,7 +588,7 @@ URL.
 
 ```bash
 npm run build          # → all vendored package libs + web/dist
-npm run deploy:drivers # deploy twenty-four isolated driver Workers first
+npm run deploy:drivers # deploy twenty-five isolated driver Workers first
 npm run deploy         # build, deploy the directory worker, then the mother Worker
 npm run deploy:all     # deploy drivers, then probe, then mother Worker
 npm run deploy:probe   # deploys the thisdid-probe sub-worker (starts the health cron)
@@ -553,28 +608,32 @@ the existing secrets. `web/` can also be deployed independently as a Cloudflare 
 
 Base: `https://thisdid.com`
 
-| Method | Path                     | Description                                                                                              |
-| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/1.0/identifiers/{did}` | Resolve a DID (DIF Universal Resolver HTTP binding).                                                     |
-| `GET`  | `/{did}` (Accept: json)  | Resolve via a root deep link.                                                                            |
-| `GET`  | `/methods`               | Configured method routes and featured method metadata.                                                   |
-| `GET`  | `/health`                | Liveness probe.                                                                                          |
-| `GET`  | `/status`                | Per-resolver route health (probe snapshot + 24h aggregates).                                             |
-| `GET`  | `/openapi.json`          | OpenAPI 3.1 spec.                                                                                        |
-| `GET`  | `/docs`                  | Swagger UI.                                                                                              |
-| `POST` | `/mcp`                   | Model Context Protocol endpoint (agentic access).                                                        |
-| `GET`  | `/analytics`             | Resolution analytics page (HTML; JSON with `Accept: application/json`). `/dashboard` 301-redirects here. |
-| `GET`  | `/data`                  | Analytics aggregates (JSON).                                                                             |
-| `GET`  | `/recent`                | Live resolution feed, cursor-paginated (`?before=&limit=`).                                              |
+| Method | Path                     | Description                                                                                                                                                        |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/1.0/identifiers/{did}` | Resolve a DID (DIF Universal Resolver HTTP binding).                                                                                                               |
+| `GET`  | `/{did}` (Accept: json)  | Resolve via a root deep link.                                                                                                                                      |
+| `GET`  | `/methods`               | Configured method routes and featured method metadata.                                                                                                             |
+| `GET`  | `/health`                | Liveness probe.                                                                                                                                                    |
+| `GET`  | `/health/outbound`       | Resolves two fixed canaries whose routes leave the zone (did:cid through Archon's Gatekeeper, did:plc through plc.directory); 503 when one fails. Cached for 60 s. |
+| `GET`  | `/status`                | Per-resolver route health (probe snapshot + 24h aggregates).                                                                                                       |
+| `GET`  | `/openapi.json`          | OpenAPI 3.1 spec.                                                                                                                                                  |
+| `GET`  | `/docs`                  | Swagger UI.                                                                                                                                                        |
+| `POST` | `/mcp`                   | Model Context Protocol endpoint (agentic access).                                                                                                                  |
+| `GET`  | `/analytics`             | Resolution analytics page (HTML; JSON with `Accept: application/json`). `/dashboard` 301-redirects here.                                                           |
+| `GET`  | `/data`                  | Analytics aggregates (JSON).                                                                                                                                       |
+| `GET`  | `/recent`                | Live resolution feed, cursor-paginated (`?before=&limit=`).                                                                                                        |
 
 ```bash
 curl -H 'Accept: application/json' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
 ```
 
 Errors follow the DIF binding: `invalidDid` → 400, `notFound` → 404, `unsupportedDidMethod` /
-`methodNotSupported` → 501, `representationNotSupported` → 406. Upstream error codes are
-canonicalized to the published spec's camelCase (providers on the newer problem-details draft
-emit uppercase types such as `METHOD_NOT_SUPPORTED`), and failed resolutions carry sanitized
+`methodNotSupported` → 501, `representationNotSupported` → 406, `rateLimited` (every upstream
+throttled) → 503, any other error → 500. Upstream error codes are canonicalized to the camelCase
+keywords of [DID Core v1.0 §7.1.2](https://www.w3.org/TR/2022/REC-did-core-20220719/#did-resolution-metadata) and the
+DID Resolution drafts before 29 May 2025 (upstreams that follow later drafts send names such as
+`METHOD_NOT_SUPPORTED`, or URLs such as `https://www.w3.org/ns/did#NOT_FOUND`); see
+[DID Resolution version](#did-resolution-version). Failed resolutions carry sanitized
 per-step `attempts` diagnostics — including the local drivers' own messages — so the API is
 self-diagnosing. Resolution and MCP routes can also return 429 when the Cloudflare rate
 limiter is configured.
@@ -588,24 +647,25 @@ JSON-RPC batch requests are intentionally unsupported; notifications return HTTP
 resolver to AI agents / MCP clients as callable tools — point any MCP-compatible agent at
 `https://thisdid.com/mcp`:
 
-| Tool                  | Description                                                                  | Args     |
-| --------------------- | ---------------------------------------------------------------------------- | -------- |
-| `resolve_did`         | Resolve a W3C DID to its DID document with routing & resolution metadata.    | `did`    |
-| `list_did_methods`    | List configured DID method routes and featured methods.                      | —        |
-| `describe_routing`    | Return the ordered fallback chain (ThisDID / godiddy / archon) for a method. | `method` |
-| `get_resolver_health` | Report resolver service status.                                              | —        |
+| Tool                  | Description                                                                                  | Args     |
+| --------------------- | -------------------------------------------------------------------------------------------- | -------- |
+| `resolve_did`         | Resolve a W3C DID to its DID document with routing & resolution metadata.                    | `did`    |
+| `list_did_methods`    | List configured DID method routes and featured methods.                                      | —        |
+| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method. | `method` |
+| `get_resolver_health` | Report resolver service status.                                                              | —        |
 
 ### Analytics (`/analytics`)
 
-Every resolution request is recorded and surfaced at **`/analytics`** (a live, self-refreshing
-analytics page; the old `/dashboard` path 301-redirects) with a filterable **`/data`** JSON API. Storage uses **both** Cloudflare stores:
+Every resolution request is recorded and surfaced at **`/analytics`** (an analytics page that loads
+`/data` once per page view and per filter change and never polls; the old `/dashboard` path
+301-redirects) with a filterable **`/data`** JSON API. Storage uses **both** Cloudflare stores:
 
 - **D1** (`DB`) — the authoritative event log: one row per resolution, tagged with `provider`
-  (`ThisDID`/`GoPlausible`/`godiddy`/`archon`), `resolver`, `route`, `duration_ms`, `country`,
+  (`ThisDID`/`GoPlausible`/`godiddy`/`archon`/`oyd`), `resolver`, `route`, `duration_ms`, `country`,
   `method`, and — for probation methods — `verification` / `verified_by`
   ([`migrations/0001_init.sql`](migrations/0001_init.sql)). All aggregates are SQL over it.
-- **KV** (`STATS_KV`) — a live lifetime counter plus a short-TTL read-through cache of the unfiltered
-  summaries, so the dashboard stays fast and cheap.
+- **KV** (`STATS_KV`) — only a short-TTL read-through cache of the unfiltered summaries, so the
+  dashboard stays fast and cheap. There is no live counter.
 
 The dashboard shows:
 
@@ -613,8 +673,8 @@ The dashboard shows:
 - **Charts** — a requests-over-time **timeline**, a **routed-to pie**, a **by-method bar chart**, a
   **horizontal by-country bar chart**, a **latency-by-provider comparison** (avg / min / max), and a
   full-width **request-activity heatmap** (GitHub-style, daily over the last ~53 weeks).
-- **Provider status** — four live tiles for **ThisDID**, **GoPlausible**, **Godiddy**, and
-  **Archon**, showing probe status, EWMA latency, success rate, and last probe time. Method-level
+- **Provider status** — five tiles for **ThisDID**, **Godiddy**, **Archon**, **OYDID** and
+  **GoPlausible**, showing probe status, EWMA latency, success rate, and last probe time. Method-level
   TypeScript driver health is aggregated into the single ThisDID provider tile.
 - **Driver verification** — per-probation-method matched / mismatched / unverified counts, the
   graduation signal for new drivers.
@@ -622,8 +682,8 @@ The dashboard shows:
 - **Filters** — by **scope** (Hourly / Day / Week / Month / YTD / All time — each with the matching
   bucket granularity), **country** and **method**.
 - **Live feed** — recent requests with provider & resolver tags, geo, status, latency, and the
-  double-check marker for verified probation resolutions, auto-refreshing, with a
-  **"Load older"** button (cursor pagination).
+  double-check marker for verified probation resolutions, with a **"Load older"** button (cursor
+  pagination). Nothing on the page refreshes by itself.
 
 `/data` accepts `?range=`, `?country=` and `?method=`. The feed pages via **`/recent`**
 (`?before=<cursor>&limit=<n>` + the same filters), returning `{ recent, nextCursor }`.
@@ -648,15 +708,16 @@ Until `DB` is bound the dashboard renders a setup notice; resolution keeps worki
 
 Public config lives in `wrangler.jsonc` → `vars`:
 
-| Var                    | Purpose                                                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `GOPLAUSIBLE_RESOLVER` | GoPlausible Universal Resolver base (DID appended as `/{did}`).                              |
-| `GODIDDY_RESOLVER`     | Godiddy Universal Resolver base (DID appended as `/{did}`).                                  |
-| `ARCHON_RESOLVER`      | Archon Universal Resolver base (DID appended as `/{did}`).                                   |
-| `ARCHON_CID_RESOLVER`  | Archon's cid-only Gatekeeper base — `did:cid` is served here, not by its Universal Resolver. |
-| `RESOLVER_LABEL`       | Service label reported by `/health`.                                                         |
+| Var                    | Purpose                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `GOPLAUSIBLE_RESOLVER` | GoPlausible Universal Resolver base (DID appended as `/{did}`).                                 |
+| `GODIDDY_RESOLVER`     | Godiddy Universal Resolver base (DID appended as `/{did}`).                                     |
+| `ARCHON_RESOLVER`      | Archon Universal Resolver base (DID appended as `/{did}`).                                      |
+| `ARCHON_CID_RESOLVER`  | Archon's cid-only Gatekeeper base — `did:cid` is served here, not by its Universal Resolver.    |
+| `OYD_RESOLVER`         | OwnYourData's OYDID resolver base (DID appended as `/{did}`); used only in the `did:oyd` chain. |
+| `RESOLVER_LABEL`       | Service label reported by `/health`.                                                            |
 
-The probe sub-worker keeps its own copy of the four resolver-base vars in
+The probe sub-worker keeps its own copy of the five resolver-base vars in
 [`probe/wrangler.jsonc`](probe/wrangler.jsonc) (same values), plus probe-only vars:
 `GODIDDY_HEALTH` (Godiddy's unmetered ingress health endpoint — probed instead of a canary
 resolution because the public resolver API is quota-throttled) and the optional
@@ -677,35 +738,37 @@ wrangler secret put GODIDDY_API_KEY --config probe/wrangler.jsonc   # probe work
 cp .dev.vars.example .dev.vars
 ```
 
-Without a `GODIDDY_API_KEY`, the Godiddy step is skipped (401) and the chain falls through to the
-next resolver, so resolution still works for methods Archon or ThisDID can serve. Only the
+Without a `GODIDDY_API_KEY`, Godiddy requests go out unauthenticated. On 2026-12-11 Godiddy answered
+them until its free limit ("Only 10 requests are allowed per 1800 seconds") and then with HTTP 403,
+which ThisDID treats as an upstream error: the chain falls through to the next resolver, so
+resolution still works for methods Archon or ThisDID can serve. Only the
 resolver and the probe read this key; no driver Worker needs it.
 
-The mother and probe Workers bind privately to all twenty-four driver services declared in their
+The mother and probe Workers bind privately to all twenty-five driver services declared in their
 respective `services` arrays. Per-driver configuration (each on that driver Worker's own config —
 `--config src/driver-workers/<method>/wrangler.jsonc`):
 
-| Driver                                      | Kind                                   | Configuration                                                                                                                                                                |
-| ------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ethr`                                      | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `ETH_RPC_MAINNET_BASE_URL`, `ETH_RPC_SEPOLIA_BASE_URL` vars (committed, key-free; only the unconfigured network fails closed)                      |
-| `ens`                                       | **Required secret + var**              | `ALCHEMY_API_KEY` secret (its own copy — separate Worker, separate secret); `ETH_RPC_MAINNET_BASE_URL` var                                                                   |
-| `sol`                                       | **Secret + vars, per enabled cluster** | `ALCHEMY_API_KEY` secret; `SOL_RPC_MAINNET_BASE_URL`, `SOL_RPC_DEVNET_BASE_URL`, `SOL_RPC_TESTNET_BASE_URL` vars (only an unconfigured cluster fails closed `notConfigured`) |
-| `iden3`                                     | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `IDEN3_RPC_POLYGON_MAIN_BASE_URL`, `IDEN3_RPC_POLYGON_AMOY_BASE_URL` vars                                                                          |
-| `polygonid`                                 | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `POLYGONID_RPC_POLYGON_MAIN_BASE_URL`, `POLYGONID_RPC_POLYGON_AMOY_BASE_URL` vars                                                                  |
-| `near`                                      | Vars with public defaults              | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public keyless RPC committed), optional registry vars                                                                       |
-| `ebsi`                                      | Var with default                       | `EBSI_DID_REGISTRY` (pilot registry)                                                                                                                                         |
-| `plc`                                       | Var with default                       | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                                                                |
-| `cheqd`                                     | Optional var                           | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                                                                    |
-| `dns`                                       | Optional var                           | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                                                                       |
-| `cid`                                       | Optional var                           | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                                                                    |
-| `hedera`                                    | Optional vars                          | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                                                                        |
-| `xrpl`                                      | Optional vars                          | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)                                                        |
-| `iota`                                      | Optional vars                          | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)                                                        |
-| `empe`                                      | Vars, per enabled network              | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)                                            |
-| `dht`                                       | Optional var                           | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)                                                       |
-| `tz`                                        | Optional vars                          | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)                                                      |
-| `ion`                                       | Optional var                           | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)                                             |
-| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk` | None                                   | Deterministic or credential-free HTTPS — deploy and go                                                                                                                       |
+| Driver                                             | Kind                                   | Configuration                                                                                                                                                                |
+| -------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ethr`                                             | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `ETH_RPC_MAINNET_BASE_URL`, `ETH_RPC_SEPOLIA_BASE_URL` vars (committed, key-free; only the unconfigured network fails closed)                      |
+| `ens`                                              | **Required secret + var**              | `ALCHEMY_API_KEY` secret (its own copy — separate Worker, separate secret); `ETH_RPC_MAINNET_BASE_URL` var                                                                   |
+| `sol`                                              | **Secret + vars, per enabled cluster** | `ALCHEMY_API_KEY` secret; `SOL_RPC_MAINNET_BASE_URL`, `SOL_RPC_DEVNET_BASE_URL`, `SOL_RPC_TESTNET_BASE_URL` vars (only an unconfigured cluster fails closed `notConfigured`) |
+| `iden3`                                            | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `IDEN3_RPC_POLYGON_MAIN_BASE_URL`, `IDEN3_RPC_POLYGON_AMOY_BASE_URL` vars                                                                          |
+| `polygonid`                                        | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `POLYGONID_RPC_POLYGON_MAIN_BASE_URL`, `POLYGONID_RPC_POLYGON_AMOY_BASE_URL` vars                                                                  |
+| `near`                                             | Vars with public defaults              | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public keyless RPC committed), optional registry vars                                                                       |
+| `ebsi`                                             | Var with default                       | `EBSI_DID_REGISTRY` (pilot registry)                                                                                                                                         |
+| `plc`                                              | Var with default                       | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                                                                |
+| `cheqd`                                            | Optional var                           | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                                                                    |
+| `dns`                                              | Optional var                           | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                                                                       |
+| `cid`                                              | Optional var                           | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                                                                    |
+| `hedera`                                           | Optional vars                          | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                                                                        |
+| `xrpl`                                             | Optional vars                          | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)                                                        |
+| `iota`                                             | Optional vars                          | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)                                                        |
+| `empe`                                             | Vars, per enabled network              | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)                                            |
+| `dht`                                              | Optional var                           | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)                                                       |
+| `tz`                                               | Optional vars                          | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)                                                      |
+| `ion`                                              | Optional var                           | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)                                             |
+| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk`, `oyd` | None                                   | Deterministic or credential-free HTTPS — deploy and go                                                                                                                       |
 
 Store the one required secret with `wrangler secret put` on each owning driver Worker:
 
@@ -753,9 +816,9 @@ We warmly encourage implementers, DID method maintainers, researchers, and users
 - Contribute resolver drivers, interoperability tests, specifications, documentation, operational
   experience, or code through the **[Universal Resolver
   repository](https://github.com/decentralized-identity/universal-resolver)** and **[ThisDID
-  repository](https://github.com/decentralized-identity/thisdid)**.
+  repository](https://github.com/decentralized-identity/cloud-did-resolver)**.
 - Share comments, implementation experience, questions, and constructive opinions through
-  **[ThisDID issues](https://github.com/decentralized-identity/thisdid/issues)** or the participation
+  **[ThisDID issues](https://github.com/decentralized-identity/cloud-did-resolver/issues)** or the participation
   channels listed on the **[Identifiers & Discovery Working Group
   page](https://identity.foundation/working-groups/identifiers-discovery.html)**. Early feedback is
   valuable and can become the starting point for an effective contribution.

@@ -141,7 +141,7 @@ export function Hero({
               boxShadow: "0 0 0 4px var(--glow)",
             }}
           />
-          DIF’s W3C DID Core-conformant resolution routing · live globally
+          DIF’s W3C DID Core v1.0 resolution routing · live globally
         </div>
         <h1
           style={{
@@ -176,9 +176,9 @@ export function Hero({
           }}
         >
           DIF ThisDID universally resolves any W3C Decentralized Identifier. A
-          smart rules engine matches every DID to its verified method driver and
-          returns a unified, conformant document. One endpoint, every DID, every
-          resolver.
+          smart rules engine matches every DID to its method driver or a
+          fallback resolver and returns one unified resolution result. One
+          endpoint, every DID, every resolver.
         </p>
 
         <div style={{ position: "relative" }}>

@@ -78,6 +78,21 @@ interface Props {
   copied: boolean;
 }
 
+/** The unverified badge's text, by the reason src/resolvers/verify.ts and src/resolve.ts record. */
+function unverifiedText(reason: string | undefined): string {
+  if (reason === "upstreamUnsupported")
+    return "Unverified — no independent resolver for this method is available to double-check it.";
+  if (reason === "upstreamUnavailable")
+    return "Unverified — the double-check upstream was unavailable.";
+  if (reason === "upstreamRateLimited")
+    return "Unverified — the double-check upstream was rate-limited.";
+  if (reason === "unverifiableMaterial")
+    return "Unverified — the document holds key material the comparison cannot check.";
+  if (reason?.startsWith("upstream:"))
+    return "Unverified — the double-check upstream returned no document to compare.";
+  return "Unverified — this result could not be double-checked.";
+}
+
 export function Results({ view, tab, setTab, copy, copied }: Props) {
   const seg = (active: boolean) =>
     active
@@ -129,8 +144,8 @@ export function Results({ view, tab, setTab, copy, copied }: Props) {
             {view.route === "local" ? " (TS Universal Resolver driver)" : ""}
           </div>
           <div style={{ fontSize: 13.5, color: "var(--dim)", marginTop: 3 }}>
-            The rules engine matched {view.methodTag} to its conformant driver
-            and normalized the response into one unified document.
+            The rules engine matched {view.methodTag} to its route and
+            normalized the response into one unified result.
           </div>
           {view.verification?.status === "match" && (
             <div
@@ -190,7 +205,7 @@ export function Results({ view, tab, setTab, copy, copied }: Props) {
                 fontWeight: 600,
               }}
             >
-              Unverified — the double-check upstream was unavailable.
+              {unverifiedText(view.verification.reason)}
             </div>
           )}
         </div>

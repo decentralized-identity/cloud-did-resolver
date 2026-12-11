@@ -149,7 +149,7 @@ A <a href="https://identity.foundation/working-groups/identifiers-discovery.html
 <a href="/status">Status</a> ·
 <a href="/directory/api/methods">JSON API</a> ·
 <a href="/docs">API docs</a> ·
-<a href="https://github.com/decentralized-identity/thisdid" target="_blank" rel="noopener noreferrer">Source</a></div>`;
+<a href="https://github.com/decentralized-identity/cloud-did-resolver" target="_blank" rel="noopener noreferrer">Source</a></div>`;
 
 function shell(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"/>
@@ -548,7 +548,7 @@ probation drivers, and appear on this dashboard with measured availability and r
 </ul></div>
 <div class="panel"><h2>Process</h2>
 <p class="sub" style="margin:0">Open a pull request against
-<a href="https://github.com/decentralized-identity/thisdid" rel="noopener noreferrer" target="_blank">decentralized-identity/thisdid</a>
+<a href="https://github.com/decentralized-identity/cloud-did-resolver" rel="noopener noreferrer" target="_blank">decentralized-identity/cloud-did-resolver</a>
 adding your provider profile (directory data), your upstream configuration (routing registry
 + method support set), and a probe canary. The maintainers review, the probes start
 measuring, and routing chains adopt the new step where it earns its place. Questions:

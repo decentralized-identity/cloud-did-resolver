@@ -8,12 +8,12 @@ export function openApiSpec(origin: string) {
       title: "ThisDID DIF Universal DID Resolver API",
       version: "2.2.0",
       description:
-        "ThisDID is a W3C DID Core-conformant DIF Universal DID Resolver. It implements the DIF " +
+        "ThisDID is a DIF Universal DID Resolver built on W3C DID Core v1.0. It implements the DIF " +
         "Universal Resolver HTTP binding (`GET /1.0/identifiers/{did}`) with smart routing: each method " +
         "is resolved through an ordered fallback chain of TS Universal Resolver drivers plus the " +
-        "Godiddy, GoPlausible (did:algo and did:nfd only), and Archon Universal Resolvers. ThisDID was built and donated to DIF " +
+        "Godiddy, GoPlausible (did:algo and did:nfd only), Archon and OYD (did:oyd only) resolvers. ThisDID was built and donated to DIF " +
         "by GoPlausible, which continues to maintain it. Additional resolver integrations are welcome.",
-      license: { name: "Apache-2.0" },
+      license: { name: "MIT" },
     },
     servers: [{ url: origin }],
     tags: [

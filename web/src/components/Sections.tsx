@@ -560,7 +560,7 @@ const PROVIDERS = [
     by: "Archon Technology",
     glyph: "A",
     color: "var(--res-c)",
-    desc: "Universal Resolver running the iden3 & did:cid drivers. ThisDID routes iden3 here first, and uses it as a final fallback elsewhere.",
+    desc: "Universal Resolver deployment; its Gatekeeper API serves did:cid. ThisDID tries it second for iden3, cid, iota, tz and empe, and last for most other methods.",
     resolver: "resolver.archon.technology",
     href: "https://archon.technology",
   },
@@ -570,7 +570,7 @@ const PROVIDERS = [
     by: "OwnYourData",
     glyph: "O",
     color: "var(--res-d)",
-    desc: "Public resolver for the did:oyd method (OYDID). The identifier is cryptographically derived from the DID Document, and a linked provenance log guarantees resolution yields the latest valid version. ThisDID routes did:oyd here first.",
+    desc: "Public resolver for the did:oyd method (OYDID). The identifier is cryptographically derived from the DID Document, and a linked provenance log guarantees resolution yields the latest valid version. ThisDID's own did:oyd driver answers first; this resolver double-checks it and is the first fallback.",
     resolver: "resolver.ownyourdata.eu",
     href: "https://www.ownyourdata.eu",
   },
@@ -581,7 +581,7 @@ const PROVIDERS = [
     glyph: "G",
     color: "var(--twist)",
     desc: "Algorand-native resolver worker. ThisDID routes did:algo and did:nfd here first, then falls back to godiddy & archon.",
-    resolver: "goplausible.com",
+    resolver: "goplausible.xyz",
     href: "https://goplausible.com",
   },
 ];
@@ -597,8 +597,8 @@ export function ResolverProviders() {
         <h2 style={h2}>Redundant routes, trusted partners.</h2>
         <p style={lead}>
           When ThisDID can’t resolve a method via its TS Universal Resolver
-          drivers, it routes to these conformant Universal Resolvers — in a
-          method-specific order, with automatic fallback.
+          drivers, it routes to these Universal Resolvers — in a method-specific
+          order, with automatic fallback.
         </p>
       </div>
       <div
@@ -745,7 +745,7 @@ export function NetworkCTA({ onResolveCta }: { onResolveCta: () => void }) {
               lineHeight: 1.1,
             }}
           >
-            Globally distributed. Always compliant.
+            Globally distributed. Always transparent.
           </h2>
           <p style={{ ...lead, margin: "0 0 24px", maxWidth: 520 }}>
             The ThisDID gateway runs worldwide and returns DID resolution

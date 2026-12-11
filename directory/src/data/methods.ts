@@ -21,7 +21,7 @@ import {
 } from "../../../src/resolvers/registry";
 import type { CuratedMethod, DifRegistry, MethodProfile } from "../types";
 
-const REPO = "https://github.com/decentralized-identity/thisdid";
+const REPO = "https://github.com/decentralized-identity/cloud-did-resolver";
 const W3C_EXTENSIONS = {
   label: "W3C DID Methods registry",
   url: "https://www.w3.org/TR/did-extensions-methods/",
