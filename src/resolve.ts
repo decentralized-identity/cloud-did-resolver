@@ -15,7 +15,14 @@ import {
 } from "./resolvers/registry";
 import { resolveLocal } from "./resolvers/local";
 import { fetchUpstream, type UpstreamFailure } from "./resolvers/upstream";
-import { isSupportedMethod, networkFor, PROBATION_METHODS } from "./methods";
+import {
+  isSupportedMethod,
+  LOCAL_DRIVER_METHODS,
+  LOCAL_DRIVER_OPTIONS,
+  networkFor,
+  PROBATION_METHODS,
+} from "./methods";
+import { checkOptions, COMMON_OPTIONS } from "./options";
 import {
   compareCores,
   isVerificationExempt,
@@ -25,6 +32,9 @@ import {
 import { getHealth, type HealthSnapshot } from "./routing/health";
 import { decideMismatch } from "./resolvers/adjudications";
 import {
+  declaredOptions,
+  getCapabilities,
+  stepsForOptions,
   upstreamHonours,
   type CapabilitySnapshot,
 } from "./resolvers/capabilities";
@@ -33,9 +43,9 @@ import type { Env, ThisDidResolution } from "./types";
 
 export type { ResolveHooks } from "./resolvers/verify";
 
-function errorResult(error: string): ThisDidResolution {
+function errorResult(error: string, message?: string): ThisDidResolution {
   return {
-    didResolutionMetadata: { error },
+    didResolutionMetadata: message ? { error, message } : { error },
     didDocument: null,
     didDocumentMetadata: {},
   };
@@ -80,10 +90,11 @@ async function runStep(
   did: string,
   env: Env,
   signal: AbortSignal,
+  options: Record<string, string> = {},
 ): Promise<Attempt> {
   try {
     if (step === "local") {
-      const r = await resolveLocal(did, env, signal);
+      const r = await resolveLocal(did, env, signal, options);
       const deactivated = r.didDocumentMetadata?.deactivated === true;
       return (r.didDocument && !r.didResolutionMetadata.error) || deactivated
         ? { step, result: r }
@@ -120,6 +131,7 @@ async function runStep(
       token,
       signal,
       step,
+      options,
     );
     return upstream.ok
       ? { step, result: upstream.result }
@@ -194,6 +206,9 @@ const UNSUPPORTED_CODES = new Set(
     "methodNotSupported",
     "unsupportedDidMethod",
     "representationNotSupported",
+    // A step that cannot honour the request's options has no opinion about
+    // the DID; the chain moves on (Phase 1, D20).
+    "featureNotSupported",
   ].map(normalizeCode),
 );
 
@@ -208,6 +223,8 @@ interface ResolveContext {
   started: number;
   attempts: Attempt[];
   env: Env;
+  /** Validated resolution options, forwarded to every step (D20). */
+  options: Record<string, string>;
 }
 
 /** Ledger spellings for the `network` label when a driver reports one. */
@@ -314,6 +331,16 @@ function finalizeFailure(
   return fail;
 }
 
+/** Whether ThisDID's own driver for the method honours every option (D20). */
+export function localHonours(
+  method: string,
+  names: readonly string[],
+): boolean {
+  if (!LOCAL_DRIVER_METHODS.includes(method)) return false;
+  const own = LOCAL_DRIVER_OPTIONS[method] ?? [];
+  return names.every((n) => COMMON_OPTIONS.includes(n) || own.includes(n));
+}
+
 /**
  * Whether the two sides answered different versions: both report a
  * didDocumentMetadata.versionId and the values differ (guarantee G3).
@@ -399,9 +426,11 @@ async function resolveWithVerification(
 ): Promise<ThisDidResolution> {
   const provider = providerTag(verifyStep);
   const [local, upstream] = await Promise.all([
-    withTimeout("local", (signal) => runStep("local", did, ctx.env, signal)),
+    withTimeout("local", (signal) =>
+      runStep("local", did, ctx.env, signal, ctx.options),
+    ),
     withTimeout(verifyStep, (signal) =>
-      runStep(verifyStep, did, ctx.env, signal),
+      runStep(verifyStep, did, ctx.env, signal, ctx.options),
     ),
   ]);
   ctx.attempts.push(local, upstream);
@@ -477,7 +506,7 @@ async function resolveWithVerification(
   for (const step of chain) {
     if (step === "local" || step === verifyStep) continue;
     const attempt = await withTimeout(step, (signal) =>
-      runStep(step, did, ctx.env, signal),
+      runStep(step, did, ctx.env, signal, ctx.options),
     );
     ctx.attempts.push(attempt);
     if (attempt.result) return finalize(attempt, ctx);
@@ -489,18 +518,21 @@ export async function resolveDid(
   did: string,
   env: Env,
   hooks?: ResolveHooks,
+  /** The request's query parameters: the HTTP binding's resolution options (§9.1). */
+  query: Record<string, readonly string[]> = {},
 ): Promise<ThisDidResolution> {
   // Upstream providers run their own token-in-URL RPC endpoints; their
   // metadata and documents pass through finalize()/finalizeFailure() verbatim,
   // so the whole result is scrubbed at this single exit before it can reach
   // API responses, MCP, or analytics.
-  return scrubAlchemyDeep(await resolveDidInner(did, env, hooks));
+  return scrubAlchemyDeep(await resolveDidInner(did, env, hooks, query));
 }
 
 async function resolveDidInner(
   did: string,
   env: Env,
-  hooks?: ResolveHooks,
+  hooks: ResolveHooks | undefined,
+  query: Record<string, readonly string[]>,
 ): Promise<ThisDidResolution> {
   const trimmed = (did || "").trim();
   // DID Core §3.1/§3.2 syntax first: did-resolver's parser is looser about the
@@ -510,12 +542,50 @@ async function resolveDidInner(
 
   const method = parsed.method;
   if (!isSupportedMethod(method)) return errorResult("unsupportedDidMethod");
+
+  // Resolution options (Phase 1, D20 and D21): checked after the DID and its
+  // method, FEATURE_NOT_SUPPORTED before INVALID_OPTIONS (DID Resolution §4.4).
+  let options: Record<string, string> = {};
+  let capabilities: CapabilitySnapshot | null = null;
+  if (Object.keys(query).length > 0) {
+    const supported = new Set([
+      ...COMMON_OPTIONS,
+      ...(LOCAL_DRIVER_OPTIONS[method] ?? []),
+      ...declaredOptions(method),
+    ]);
+    const checked = checkOptions(query, method, supported);
+    if (!checked.ok) return errorResult(checked.error, checked.message);
+    options = checked.options;
+  }
+  const optionNames = Object.keys(options);
+  if (optionNames.length > 0) capabilities = await getCapabilities(env);
+
   const health = await getHealth(env);
-  const chain = planChain(chainFor(method), health, method);
+  const now = Date.now();
+  const planned = planChain(chainFor(method), health, method);
+  let chain = planned;
+  if (optionNames.length > 0) {
+    // Only steps that honour every option may answer: ThisDID's driver when
+    // its table lists them, an upstream when its capability is confirmed.
+    chain = stepsForOptions(
+      chain,
+      method,
+      optionNames,
+      capabilities,
+      now,
+    ).filter((step) => step !== "local" || localHonours(method, optionNames));
+    if (chain.length === 0) {
+      return errorResult(
+        "featureNotSupported",
+        `No route for did:${method} can honour ${optionNames.join(", ")} at present.`,
+      );
+    }
+  }
   const chainLabel = chain.join("→");
   const ctx: ResolveContext = {
     method,
     chainLabel,
+    options,
     started: Date.now(),
     attempts: [],
     env,
@@ -531,7 +601,17 @@ async function resolveDidInner(
     chain[0] === "local" &&
     !isVerificationExempt(method, trimmed)
   ) {
-    const pick = pickVerifier(chain, method, [], health, null, Date.now());
+    // The planned chain, before the option filter: pickVerifier applies the
+    // options itself and can then tell "speaks the method but not the
+    // option" (upstreamLacksOption) from "speaks no such method".
+    const pick = pickVerifier(
+      planned,
+      method,
+      optionNames,
+      health,
+      capabilities,
+      now,
+    );
     if (pick.verifier) {
       return resolveWithVerification(trimmed, pick.verifier, ctx, chain, hooks);
     }
@@ -540,7 +620,7 @@ async function resolveDidInner(
 
   for (const step of chain) {
     const attempt = await withTimeout(step, (signal) =>
-      runStep(step, trimmed, env, signal),
+      runStep(step, trimmed, env, signal, ctx.options),
     );
     ctx.attempts.push(attempt);
     if (attempt.result) {

@@ -86,6 +86,8 @@ export async function resolveLocal(
   did: string,
   env: DriverBindings,
   signal?: AbortSignal,
+  /** Validated resolution options (Phase 1, D20), forwarded to the driver. */
+  options?: Record<string, string>,
 ): Promise<DIDResolutionResult> {
   const parsed = parse(did);
   if (!parsed) return errorResult("invalidDid");
@@ -96,6 +98,7 @@ export async function resolveLocal(
   const payload: DriverRequestV1 = {
     protocol: DRIVER_PROTOCOL_VERSION,
     did,
+    ...(options && Object.keys(options).length > 0 ? { options } : {}),
   };
   const response = await binding.fetch("https://driver.internal/resolve", {
     method: "POST",

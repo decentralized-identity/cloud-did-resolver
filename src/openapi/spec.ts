@@ -58,6 +58,45 @@ export function openApiSpec(origin: string) {
               description: "Preferred DID representation media type.",
               schema: { type: "string" },
             },
+            {
+              name: "versionId",
+              in: "query",
+              required: false,
+              description:
+                "Resolve this version (DID Resolution §10.4). Only routes that honour it answer: ThisDID's did:webvh and did:ethr drivers, and an upstream whose capability the daily contract check confirmed (see `/status`). For any other method the answer is `featureNotSupported`, never the latest version. Not with `versionTime`.",
+              schema: { type: "string" },
+            },
+            {
+              name: "versionTime",
+              in: "query",
+              required: false,
+              description:
+                "Resolve the version valid at this time: exactly `YYYY-MM-DDThh:mm:ssZ` on a calendar date (DID Resolution §3.1). Honoured by ThisDID's did:webvh, did:cid and did:ethr drivers, and by confirmed upstreams. Not with `versionId`.",
+              schema: { type: "string", example: "2026-01-01T00:00:00Z" },
+            },
+            {
+              name: "versionNumber",
+              in: "query",
+              required: false,
+              description: "did:webvh only: a positive integer version number.",
+              schema: { type: "string" },
+            },
+            {
+              name: "versionSequence",
+              in: "query",
+              required: false,
+              description:
+                "did:cid only: a non-negative integer sequence number.",
+              schema: { type: "string" },
+            },
+            {
+              name: "noCache",
+              in: "query",
+              required: false,
+              description:
+                "`true` asks for a resolution without caches (DID Resolution §10.2): answered by ThisDID's own drivers, which keep no document cache, and never by an upstream. `false` is the default.",
+              schema: { type: "string", enum: ["true", "false"] },
+            },
           ],
           responses: {
             "200": {
@@ -71,7 +110,10 @@ export function openApiSpec(origin: string) {
                 },
               },
             },
-            "400": { description: "Invalid DID syntax (`error: invalidDid`)." },
+            "400": {
+              description:
+                "Invalid DID syntax (`error: invalidDid`), or invalid resolution options (`error: invalidOptions`): repeated, both `versionId` and `versionTime`, a malformed `versionTime`, or `accept` sent as a query parameter instead of the Accept header.",
+            },
             "404": { description: "DID not found (`error: notFound`)." },
             "406": {
               description:
@@ -83,7 +125,7 @@ export function openApiSpec(origin: string) {
             },
             "501": {
               description:
-                "Unsupported DID method (`error: unsupportedDidMethod`).",
+                "Unsupported DID method (`error: unsupportedDidMethod`), or a resolution option no route can honour for this method (`error: featureNotSupported`).",
             },
             "503": {
               description:

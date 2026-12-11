@@ -788,13 +788,35 @@ export function getResolver(options?: CidResolverOptions): ResolverRegistry {
   }
 
   /** `versionSequence` as the reference router parses it (parseInt, no NaN). */
+  /** A non-negative integer, as a number or as decimal digits only. */
   function sequenceOption(value: unknown): number | undefined {
-    if (typeof value === "number") return value;
-    if (typeof value === "string") {
-      const parsed = parseInt(value, 10);
-      return Number.isNaN(parsed) ? undefined : parsed;
+    if (typeof value === "number") {
+      return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+    }
+    if (typeof value === "string" && /^\d+$/.test(value)) {
+      const parsed = Number(value);
+      return Number.isSafeInteger(parsed) ? parsed : undefined;
     }
     return undefined;
+  }
+
+  /** YYYY-MM-DDThh:mm:ssZ on a real calendar date (DID Resolution §3.1). */
+  function isUtcDatetime(value: string): boolean {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/.exec(value);
+    if (!m) return false;
+    const [y, mo, d, h, mi, se] = m.slice(1).map(Number);
+    // setUTCFullYear, not Date.UTC: Date.UTC reads years 0-99 as 1900-1999.
+    const t = new Date(0);
+    t.setUTCFullYear(y, mo - 1, d);
+    t.setUTCHours(h, mi, se, 0);
+    return (
+      t.getUTCFullYear() === y &&
+      t.getUTCMonth() === mo - 1 &&
+      t.getUTCDate() === d &&
+      t.getUTCHours() === h &&
+      t.getUTCMinutes() === mi &&
+      t.getUTCSeconds() === se
+    );
   }
 
   const cid = async (
@@ -807,17 +829,41 @@ export function getResolver(options?: CidResolverOptions): ResolverRegistry {
       if (!validDidSyntax(did)) {
         throw new ChainError("invalidDid", "malformed did:cid identifier");
       }
+      // A caller asking for a version must never silently receive the latest
+      // one (DID Resolution §4.4 steps 3 and 4): versionId is not a did:cid
+      // option, and an invalid versionTime or versionSequence is refused.
+      if (resolutionOptions?.versionId !== undefined) {
+        throw new ChainError(
+          "featureNotSupported",
+          "did:cid selects versions by versionTime or versionSequence, not versionId",
+        );
+      }
+      const versionTime = resolutionOptions?.versionTime;
+      if (
+        versionTime !== undefined &&
+        (typeof versionTime !== "string" || !isUtcDatetime(versionTime))
+      ) {
+        throw new ChainError(
+          "invalidOptions",
+          "versionTime must be YYYY-MM-DDThh:mm:ssZ on a calendar date",
+        );
+      }
+      const rawSequence = resolutionOptions?.versionSequence;
+      const versionSequence = sequenceOption(rawSequence);
+      if (rawSequence !== undefined && versionSequence === undefined) {
+        throw new ChainError(
+          "invalidOptions",
+          "versionSequence must be a non-negative integer",
+        );
+      }
       // The conformant surface: confirmed, verified state; versionTime and
       // versionSequence select a version (resolution.md, Resolution Options).
       const state = await resolveAt(
         did,
         {
           confirm: true,
-          versionTime:
-            typeof resolutionOptions?.versionTime === "string"
-              ? resolutionOptions.versionTime
-              : undefined,
-          versionSequence: sequenceOption(resolutionOptions?.versionSequence),
+          versionTime: versionTime as string | undefined,
+          versionSequence,
         },
         new Session(),
         0,

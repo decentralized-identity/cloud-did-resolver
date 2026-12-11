@@ -37,6 +37,7 @@ const CANONICAL_CODES: Record<string, string> = {
   representationnotsupported: "representationNotSupported",
   internalerror: "internalError",
   invalidoptions: "invalidOptions",
+  featurenotsupported: "featureNotSupported",
   invalidpublickey: "invalidPublicKey",
   invalidpublickeylength: "invalidPublicKeyLength",
   invalidpublickeytype: "invalidPublicKeyType",
@@ -115,9 +116,22 @@ export async function fetchUpstream(
   signal?: AbortSignal,
   /** The routing step being asked, for its error profile (G5). */
   provider?: string,
+  /**
+   * Validated resolution options, sent as query parameters with the DID
+   * URL-encoded (DID Resolution §9.1). Only an upstream confirmed to honour
+   * them is ever asked (src/resolvers/capabilities.ts).
+   */
+  options?: Record<string, string>,
 ): Promise<UpstreamResult> {
   if (!base) return { ok: false, failure: { error: "notConfigured" } };
-  const url = `${base.replace(/\/+$/, "")}/${encodeURIComponent(did)}`;
+  const query =
+    options && Object.keys(options).length > 0
+      ? "?" +
+        Object.entries(options)
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join("&")
+      : "";
+  const url = `${base.replace(/\/+$/, "")}/${encodeURIComponent(did)}${query}`;
   const headers: Record<string, string> = {
     accept: 'application/ld+json;profile="https://w3id.org/did-resolution"',
   };

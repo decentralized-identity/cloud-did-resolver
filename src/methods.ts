@@ -403,6 +403,24 @@ export const PROBATION_METHODS: Set<string> = new Set([
   "oyd",
 ]);
 
+/**
+ * Resolution options each local driver honours beyond the common ones
+ * (src/options.ts) — Phase 1, decision D20. Read from the drivers' code on
+ * 2026-12-11; every other driver ignores version options, so ThisDID answers
+ * FEATURE_NOT_SUPPORTED for them rather than the latest version:
+ * - webvh: readSelectors (vendor/webvh-did-resolver/src/options.ts);
+ * - cid: versionTime and versionSequence (the did:cid specification);
+ * - ethr: versionId and versionTime, handed to the core's DID URL query
+ *   (src/driver-workers/ethr/options.ts).
+ * Mirror into web/src/lib/methods.ts when the site offers options.
+ */
+export const LOCAL_DRIVER_OPTIONS: Readonly<Record<string, readonly string[]>> =
+  {
+    webvh: ["versionId", "versionTime", "versionNumber"],
+    cid: ["versionTime", "versionSequence"],
+    ethr: ["versionId", "versionTime"],
+  };
+
 /** True when ThisDID advertises a resolution route for the method. */
 export function isSupportedMethod(method: string): boolean {
   return SUPPORTED_METHODS.has(method.toLowerCase());

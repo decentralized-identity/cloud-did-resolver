@@ -35,7 +35,7 @@ export const PROVIDERS: ProviderProfile[] = [
     name: "Godiddy",
     kind: "Hosted Universal Resolver",
     operator: "Danube Tech",
-    baseUrl: "https://api.godiddy.com/1.0/identifiers/",
+    baseUrl: "https://api.godiddy.com/1.0.0/universal-resolver/identifiers/",
     auth: "API key (Authorization: Bearer)",
     summary:
       "Danube Tech's hosted Universal Resolver — the broad-catalog second hop for most methods. Quota-throttled: probed via its unmetered health endpoint, and 429s count as up-but-throttled, never as downtime.",

@@ -644,9 +644,32 @@ Base: `https://thisdid.com`
 curl -H 'Accept: application/json' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
 ```
 
-Errors follow the DIF binding: `invalidDid` → 400, `notFound` → 404, `unsupportedDidMethod` /
-`methodNotSupported` → 501, `representationNotSupported` → 406, `rateLimited` (every upstream
-throttled) → 503, any other error → 500. Upstream error codes are canonicalized to the camelCase
+**Resolution options** travel as query parameters, with the DID URL-encoded
+([DID Resolution §9.1](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#bindings-https)):
+
+| Option            | Honoured by                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `versionId`       | ThisDID's did:webvh and did:ethr drivers; an upstream whose capability is confirmed (see `/status`) |
+| `versionTime`     | ThisDID's did:webvh, did:cid and did:ethr drivers; confirmed upstreams                              |
+| `versionNumber`   | did:webvh                                                                                           |
+| `versionSequence` | did:cid                                                                                             |
+| `noCache=true`    | ThisDID's own drivers, which keep no document cache; never an upstream                              |
+
+A request carrying options goes only to routes that honour every one of them. ThisDID never answers
+a version request with the latest version. An option no route can honour for the method is
+`featureNotSupported` (501). An invalid one is `invalidOptions` (400); invalid means repeated,
+`versionId` together with `versionTime`, a `versionTime` other than exactly
+`YYYY-MM-DDThh:mm:ssZ`, or `accept` sent in the query rather than as the Accept header. Option errors
+are the client's, so they are not recorded in the analytics.
+
+```bash
+curl -H 'Accept: application/json' 'https://thisdid.com/1.0/identifiers/did%3Acid%3Abagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq?versionSequence=1'
+```
+
+Errors follow the DIF binding: `invalidDid` and `invalidOptions` → 400, `notFound` → 404,
+`unsupportedDidMethod` / `methodNotSupported` and `featureNotSupported` → 501,
+`representationNotSupported` → 406, `rateLimited` (every upstream throttled) → 503, any other
+error → 500. Upstream error codes are canonicalized to the camelCase
 keywords of [DID Core v1.0 §7.1.2](https://www.w3.org/TR/2022/REC-did-core-20220719/#did-resolution-metadata) and the
 DID Resolution drafts before 29 May 2025 (upstreams that follow later drafts send names such as
 `METHOD_NOT_SUPPORTED`, or URLs such as `https://www.w3.org/ns/did#NOT_FOUND`); see

@@ -5,7 +5,12 @@ export const DRIVER_PROTOCOL_VERSION = 1 as const;
 export interface DriverRequestV1 {
   protocol: typeof DRIVER_PROTOCOL_VERSION;
   did: string;
-  options?: Pick<DIDResolutionOptions, "accept" | "versionId" | "versionTime">;
+  /**
+   * Resolution options, as the gateway validated them from the request's
+   * query string (Phase 1, decision D20): string values, method-specific
+   * names included (versionNumber, versionSequence). Additive to protocol 1.
+   */
+  options?: Pick<DIDResolutionOptions, "accept"> & Record<string, string>;
 }
 
 export interface DriverResponseV1 {

@@ -1,5 +1,6 @@
 import type { ResolverRegistry } from "did-resolver";
 import { getResolver } from "@thisdid/ethr-did-resolver";
+import { withVersionOptions } from "./options";
 import {
   FetchRequest,
   JsonRpcProvider,
@@ -170,7 +171,9 @@ const driver = createDriverWorker<EthrEnv>({
         : []),
     ];
     if (networks.length === 0) throw new Error("ethr driver is not configured");
-    return getResolver({ networks } as never) as unknown as ResolverRegistry;
+    return withVersionOptions(
+      getResolver({ networks } as never) as unknown as ResolverRegistry,
+    );
   },
 });
 

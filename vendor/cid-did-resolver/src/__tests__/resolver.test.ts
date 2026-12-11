@@ -265,3 +265,42 @@ describe("did:cid resolution-only gatekeeper — transport and input", () => {
     expect(result.didResolutionMetadata.message).toContain("size bound");
   });
 });
+
+// ── Version options are honoured or refused, never ignored (ThisDID Phase 1, D20/D21) ──
+
+describe("did:cid version options", () => {
+  it("refuses versionId, which is not a did:cid option", async () => {
+    stubExport({ [ARCHON_NODE_DID]: liveEvents() });
+    const result = await resolve(ARCHON_NODE_DID, { versionId: "1" });
+    expect(result.didResolutionMetadata.error).toBe("featureNotSupported");
+    expect(result.didDocument).toBeNull();
+  });
+
+  it.each([
+    "not-a-datetime",
+    "2026-02-30T00:00:00Z",
+    "2026-02-03T00:00:00.000Z",
+    "2026-02-03T00:00:00+00:00",
+  ])("refuses versionTime %s instead of answering with the latest version", async (versionTime) => {
+    stubExport({ [ARCHON_NODE_DID]: liveEvents() });
+    const result = await resolve(ARCHON_NODE_DID, { versionTime });
+    expect(result.didResolutionMetadata.error).toBe("invalidOptions");
+    expect(result.didDocument).toBeNull();
+  });
+
+  it.each(["1abc", "-1", "1.5", ""])(
+    "refuses versionSequence %j",
+    async (versionSequence) => {
+      stubExport({ [ARCHON_NODE_DID]: liveEvents() });
+      const result = await resolve(ARCHON_NODE_DID, { versionSequence });
+      expect(result.didResolutionMetadata.error).toBe("invalidOptions");
+    },
+  );
+
+  it("still resolves with a valid versionSequence", async () => {
+    stubExport({ [ARCHON_NODE_DID]: liveEvents() });
+    const result = await resolve(ARCHON_NODE_DID, { versionSequence: "1" });
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(result.didDocumentMetadata.versionSequence).toBe("1");
+  });
+});

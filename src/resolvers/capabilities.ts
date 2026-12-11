@@ -59,6 +59,17 @@ export const UPSTREAM_OPTION_CAPABILITIES: readonly OptionCapability[] = [
   },
 ];
 
+/** Every option some upstream is declared to honour for the method. */
+export function declaredOptions(method: string): string[] {
+  return [
+    ...new Set(
+      UPSTREAM_OPTION_CAPABILITIES.filter((c) => c.method === method).map(
+        (c) => c.option,
+      ),
+    ),
+  ];
+}
+
 /** KV key of the probe's contract-check snapshot (shared STATS_KV namespace). */
 export const CAPABILITIES_KEY = "routing:capabilities:v1";
 

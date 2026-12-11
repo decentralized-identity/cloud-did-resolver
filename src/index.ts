@@ -50,11 +50,13 @@ function statusFor(result: ThisDidResolution): number {
   if (!err) return 200;
   switch (err) {
     case "invalidDid":
+    case "invalidOptions":
       return 400;
     case "notFound":
       return 404;
     case "unsupportedDidMethod":
     case "methodNotSupported":
+    case "featureNotSupported":
       return 501;
     case "representationNotSupported":
       return 406;
@@ -87,6 +89,9 @@ function resolutionResponse(result: ThisDidResolution) {
 }
 
 /** Log a resolution to D1 without blocking the response. Never throws. */
+/** Option errors the client caused; never recorded as resolution failures. */
+const CLIENT_OPTION_ERRORS = new Set(["invalidOptions", "featureNotSupported"]);
+
 function track(
   c: Context<{ Bindings: Env }>,
   did: string,
@@ -97,6 +102,11 @@ function track(
     // rest before resolution); its method is the DID Core method-name.
     const method = didMethod(did);
     if (method === null) return;
+    // A misused resolution option is the client's error, not the method's:
+    // recording it would lower the method's availability score (D20).
+    if (CLIENT_OPTION_ERRORS.has(result.didResolutionMetadata.error ?? "")) {
+      return;
+    }
     const m = result.didResolutionMetadata;
     const cf = (c.req.raw as Request & { cf?: IncomingRequestCfProperties }).cf;
     c.executionCtx.waitUntil(
@@ -146,19 +156,26 @@ function invalidDidResponse(c: Context<{ Bindings: Env }>) {
 async function resolveAndTrack(
   c: Context<{ Bindings: Env }>,
   did: string,
+  /** The request's query parameters: resolution options (D20). */
+  query: Record<string, string[]> = {},
 ): Promise<ThisDidResolution> {
   let result: ThisDidResolution;
   try {
-    result = await resolveDid(did, c.env, {
-      // Probation disagreements are logged with both documents as evidence.
-      onMismatch: (record) => {
-        try {
-          c.executionCtx.waitUntil(recordMismatch(c.env, record));
-        } catch {
-          // evidence logging must never break resolution
-        }
+    result = await resolveDid(
+      did,
+      c.env,
+      {
+        // Probation disagreements are logged with both documents as evidence.
+        onMismatch: (record) => {
+          try {
+            c.executionCtx.waitUntil(recordMismatch(c.env, record));
+          } catch {
+            // evidence logging must never break resolution
+          }
+        },
       },
-    });
+      query,
+    );
   } catch {
     result = {
       didResolutionMetadata: { error: "notFound" },
@@ -206,7 +223,7 @@ app.get("/1.0/identifiers/:did{.+}", async (c) => {
   // (e.g. `did:web:example.com%3A3000`, a host with a port).
   const did = c.req.param("did").trim();
   if (did.length > 4096 || !isDidOrDidUrl(did)) return invalidDidResponse(c);
-  const result = await resolveAndTrack(c, did);
+  const result = await resolveAndTrack(c, did, c.req.queries());
   return resolutionResponse(result);
 });
 
@@ -446,7 +463,7 @@ app.get("/:did{did:.+}", async (c) => {
     // (e.g. `did:web:example.com%3A3000`, a host with a port).
     const did = c.req.param("did").trim();
     if (did.length > 4096 || !isDidOrDidUrl(did)) return invalidDidResponse(c);
-    const result = await resolveAndTrack(c, did);
+    const result = await resolveAndTrack(c, did, c.req.queries());
     return resolutionResponse(result);
   }
   return c.env.ASSETS.fetch(c.req.raw);
