@@ -152,8 +152,15 @@ describe("resolveDid", () => {
       ),
     );
     const result = await resolveDid("did:algo:abc", env);
-    expect(result.didResolutionMetadata.error).toBe("deactivated");
+    // D19, DID Resolution §4.4: deactivation is an answer, not an error — no
+    // error, a null document, `deactivated: true`, and no contentType.
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(result.didResolutionMetadata.contentType).toBeUndefined();
+    expect(
+      (result.didResolutionMetadata as Record<string, unknown>).upstreamField,
+    ).toBe("retained");
     expect(result.didResolutionMetadata.attempted).toEqual(["goplausible"]);
+    expect(result.didDocument).toBeNull();
     expect(result.didDocumentMetadata).toEqual({ deactivated: true });
   });
 

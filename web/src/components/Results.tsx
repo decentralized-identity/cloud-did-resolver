@@ -167,6 +167,17 @@ export function Results({ view, tab, setTab, copy, copied }: Props) {
             The rules engine matched {view.methodTag} to its route and
             normalized the response into one unified result.
           </div>
+          {view.isDeactivated && (
+            <div style={{ fontSize: 13.5, marginTop: 6, fontWeight: 600 }}>
+              This DID has been deactivated: it has no DID document. Its
+              document metadata is shown below.
+            </div>
+          )}
+          {view.notice && (
+            <div style={{ fontSize: 13.5, color: "var(--dim)", marginTop: 6 }}>
+              {view.notice}
+            </div>
+          )}
           {view.verification?.status === "match" && (
             <div
               style={{

@@ -23,10 +23,18 @@ describe("HTTP binding", () => {
       ctx,
     );
     expect(res.status).toBe(501);
+    // D16: an RFC 9457 object with the DID Resolution §8 type URL.
     expect(
-      ((await res.json()) as { didResolutionMetadata: { error: string } })
-        .didResolutionMetadata.error,
-    ).toBe("unsupportedDidMethod");
+      (
+        (await res.json()) as {
+          didResolutionMetadata: { error: { type: string } };
+        }
+      ).didResolutionMetadata.error,
+    ).toMatchObject({
+      type: "https://www.w3.org/ns/did#METHOD_NOT_SUPPORTED",
+      title: "DID method not supported",
+    });
+    expect(res.headers.get("content-type")).toBe("application/did-resolution");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
@@ -48,20 +56,25 @@ describe("HTTP binding", () => {
     );
     const upstreamEnv = {
       ...env,
+      GOPLAUSIBLE_RESOLVER: "https://goplausible.test",
       GODIDDY_RESOLVER: "https://godiddy.test",
       ARCHON_RESOLVER: "https://archon.test",
     };
+    // did:algo routes to upstreams only, and every one of them lacks it.
     const res = await app.request(
-      "/1.0/identifiers/did%3Acheqd%3Amainnet%3APs1ysXP2Ae6GBfxNhNQNKN",
+      "/1.0/identifiers/did%3Aalgo%3Auti7paasilrda3ishy5m7j7lnrx2aivqjwi7zkccgkvlmfd3vpr5pwsz4i",
       {},
       upstreamEnv,
       ctx,
     );
     expect(res.status).toBe(501);
     expect(
-      ((await res.json()) as { didResolutionMetadata: { error: string } })
-        .didResolutionMetadata.error,
-    ).toBe("methodNotSupported");
+      (
+        (await res.json()) as {
+          didResolutionMetadata: { error: { type: string } };
+        }
+      ).didResolutionMetadata.error.type,
+    ).toBe("https://www.w3.org/ns/did#METHOD_NOT_SUPPORTED");
     vi.unstubAllGlobals();
   });
 
@@ -209,10 +222,13 @@ describe("DID syntax gate", () => {
       );
       expect(res.status, input).toBe(400);
       expect(
-        ((await res.json()) as { didResolutionMetadata: { error: string } })
-          .didResolutionMetadata.error,
+        (
+          (await res.json()) as {
+            didResolutionMetadata: { error: { type: string } };
+          }
+        ).didResolutionMetadata.error.type,
         input,
-      ).toBe("invalidDid");
+      ).toBe("https://www.w3.org/ns/did#INVALID_DID");
       await Promise.all(pending);
       expect(pending, input).toHaveLength(0);
       expect(statements, input).toEqual([]);
@@ -228,7 +244,48 @@ describe("DID syntax gate", () => {
       c,
     );
     expect(res.status).toBe(400);
+    // A bare-document request gets its error as application/problem+json.
+    expect(res.headers.get("content-type")).toBe("application/problem+json");
+    expect(await res.json()).toMatchObject({
+      type: "https://www.w3.org/ns/did#INVALID_DID",
+      status: 400,
+    });
     expect(pending).toHaveLength(0);
+  });
+
+  it("answers invalidDid to a DID URL and records nothing (D15)", async () => {
+    for (const url of [
+      "did:web:example.com/path",
+      "did:web:example.com?versionId=1",
+      "did:web:example.com#key-1",
+    ]) {
+      const { db, statements } = recordingDb();
+      const { ctx: c, pending } = trackingCtx();
+      const res = await app.request(
+        `/1.0/identifiers/${encodeURIComponent(url)}`,
+        {},
+        { ...env, DB: db } as unknown as Env,
+        c,
+      );
+      expect(res.status, url).toBe(400);
+      const error = (
+        (await res.json()) as {
+          didResolutionMetadata: { error: { type: string; detail: string } };
+        }
+      ).didResolutionMetadata.error;
+      expect(error.type, url).toBe("https://www.w3.org/ns/did#INVALID_DID");
+      expect(error.detail, url).toMatch(/DID URL, not a DID/);
+      await Promise.all(pending);
+      expect(statements, url).toEqual([]);
+    }
+    // A path after the DID, unencoded, reaches the route as part of it too.
+    const res = await app.request(
+      "/1.0/identifiers/did:web:example.com/whois",
+      {},
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(400);
   });
 
   it("still resolves and records a syntactically valid DID", async () => {

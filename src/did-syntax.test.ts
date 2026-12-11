@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { didMethod, isDidOrDidUrl } from "./did-syntax";
+import { didMethod, isDid, isDidOrDidUrl } from "./did-syntax";
 
 // Shapes that resolve in production (sampled from the analytics log) plus the
 // DID Core §3.2 DID URL forms.
@@ -59,5 +59,31 @@ describe("DID Core §3.1/§3.2 syntax gate", () => {
       expect(isDidOrDidUrl(input), input).toBe(false);
       expect(didMethod(input), input).toBeNull();
     }
+  });
+});
+
+describe("DID Core §3.1 alone: the resolution input (D15)", () => {
+  const DID_URLS = VALID.filter((v) => /[/?#]/.test(v));
+
+  it("accepts every DID", () => {
+    for (const did of VALID.filter((v) => !DID_URLS.includes(v))) {
+      expect(isDid(did), did).toBe(true);
+    }
+  });
+
+  it("refuses DID URLs: a path, a query or a fragment", () => {
+    expect(DID_URLS.length).toBeGreaterThanOrEqual(3);
+    for (const url of [
+      ...DID_URLS,
+      "did:web:example.com/",
+      "did:web:example.com?",
+      "did:web:example.com#",
+    ]) {
+      expect(isDid(url), url).toBe(false);
+    }
+  });
+
+  it("refuses everything that is not a DID or DID URL", () => {
+    for (const input of INVALID) expect(isDid(input), input).toBe(false);
   });
 });

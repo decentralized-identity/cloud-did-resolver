@@ -60,7 +60,7 @@ describe("analytics records the DID exactly as requested", () => {
     expect(
       await recordedDids(`/1.0/identifiers/${encodeURIComponent(LOWER)}`),
     ).toEqual([LOWER]);
-    expect(await recordedDids(`/${LOWER}`, "application/did+json")).toEqual([
+    expect(await recordedDids(`/${LOWER}`, "application/did+ld+json")).toEqual([
       LOWER,
     ]);
     expect(

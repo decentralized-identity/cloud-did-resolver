@@ -14,7 +14,24 @@ import {
   recordResolution,
   summaryTtl,
 } from "./analytics";
-import { didMethod, isDidOrDidUrl } from "./did-syntax";
+import { didMethod, isDid, isDidOrDidUrl } from "./did-syntax";
+import {
+  DID_URL_NOT_A_DID,
+  problemFor,
+  publicErrorResult,
+  statusForResult,
+  toPublicResult,
+  type DidProblem,
+} from "./did-errors";
+import {
+  baseType,
+  negotiate,
+  PROBLEM_MEDIA_TYPE,
+  RESULT_MEDIA_TYPE,
+  wantsMachineReadable,
+  type Representation,
+} from "./negotiate";
+import { renderErrorsPage } from "./errors-page";
 import { checkOutbound } from "./outbound-health";
 import { getHealth } from "./routing/health";
 import {
@@ -44,31 +61,6 @@ app.use("*", async (c, next) => {
   c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 });
 
-/** Map a DID resolution error to the closest HTTP status (per DIF binding). */
-function statusFor(result: ThisDidResolution): number {
-  const err = result.didResolutionMetadata.error;
-  if (!err) return 200;
-  switch (err) {
-    case "invalidDid":
-    case "invalidOptions":
-      return 400;
-    case "notFound":
-      return 404;
-    case "unsupportedDidMethod":
-    case "methodNotSupported":
-    case "featureNotSupported":
-      return 501;
-    case "representationNotSupported":
-      return 406;
-    case "rateLimited":
-      // Every routed provider was throttling us — an upstream-quota problem,
-      // not a client-rate problem, so 503 rather than 429.
-      return 503;
-    default:
-      return 500;
-  }
-}
-
 /** True when the client is asking for machine-readable JSON rather than the SPA. */
 function wantsJson(accept: string | undefined): boolean {
   if (!accept) return false;
@@ -78,14 +70,81 @@ function wantsJson(accept: string | undefined): boolean {
   );
 }
 
-function resolutionResponse(result: ThisDidResolution) {
-  return Response.json(result, {
-    status: statusFor(result),
+/** An internal error-only result (no resolution ran). */
+function errorOnly(error: string, message?: string): ThisDidResolution {
+  return {
+    didResolutionMetadata: message ? { error, message } : { error },
+    didDocument: null,
+    didDocumentMetadata: {},
+  };
+}
+
+/** An RFC 9457 body (`application/problem+json`) with its HTTP status. */
+function problemResponse(problem: DidProblem, status: number): Response {
+  return new Response(JSON.stringify({ ...problem, status }), {
+    status,
+    headers: { "content-type": PROBLEM_MEDIA_TYPE, vary: "Accept" },
+  });
+}
+
+/**
+ * Answer a resolution request (DID Resolution §9.1; Phase 1, D16, D18, D19):
+ * - the whole result: `error` as an RFC 9457 object, status per §9.1, 410 for
+ *   a deactivated DID;
+ * - a bare document: the document, with the result's contentType as
+ *   Content-Type; 406 if the document came back in another representation;
+ *   an error as `application/problem+json` (gap G21);
+ * - a deactivated DID asked for as a bare document: there is no document, so
+ *   the whole result, which carries `deactivated: true`, with 410 (gap G30).
+ */
+function respond(
+  representation: Representation,
+  result: ThisDidResolution,
+): Response {
+  const status = statusForResult(result);
+  const publicResult = toPublicResult(result);
+  const error = publicResult.didResolutionMetadata.error;
+  if (representation.kind !== "result") {
+    if (error) return problemResponse(error, status);
+    if (representation.kind === "document" && result.didDocument) {
+      const contentType =
+        result.didResolutionMetadata.contentType ?? "application/did+ld+json";
+      if (baseType(contentType) !== representation.accept) {
+        return problemResponse(
+          problemFor(
+            "representationNotSupported",
+            `${representation.accept} was requested, but the DID document is available only as ${baseType(contentType)}.`,
+          ),
+          406,
+        );
+      }
+      return new Response(JSON.stringify(result.didDocument), {
+        status: 200,
+        headers: { "content-type": contentType, vary: "Accept" },
+      });
+    }
+  }
+  return new Response(JSON.stringify(publicResult), {
+    status,
     headers: {
       "content-type":
-        'application/ld+json;profile="https://w3id.org/did-resolution"',
+        representation.kind === "result"
+          ? representation.contentType
+          : RESULT_MEDIA_TYPE,
+      vary: "Accept",
     },
   });
+}
+
+/** 406 before resolution: nothing the client accepts can be served (D18). */
+function notAcceptable(requested: string): Response {
+  return problemResponse(
+    problemFor(
+      "representationNotSupported",
+      `None of the requested media types can be served (${requested.slice(0, 200)}). ThisDID serves ${RESULT_MEDIA_TYPE}, application/did+ld+json and application/did+json.`,
+    ),
+    406,
+  );
 }
 
 /** Log a resolution to D1 without blocking the response. Never throws. */
@@ -121,7 +180,11 @@ function track(
         via: m.via ?? null,
         network: m.network ?? null,
         durationMs: m.durationMs ?? 0,
-        success: !!result.didDocument && !m.error,
+        // A deactivated DID is an answer with no document (D19).
+        success:
+          (!!result.didDocument ||
+            result.didDocumentMetadata?.deactivated === true) &&
+          !m.error,
         error: m.error ?? null,
         chain: m.chain ?? null,
         country: (cf?.country as string) ?? null,
@@ -136,28 +199,14 @@ function track(
   }
 }
 
-/**
- * The answer to anything that is not a DID or DID URL (DID Core §3.1/§3.2):
- * `invalidDid` at once — nothing is resolved and nothing is recorded, so
- * scanner payloads never reach a resolver or the analytics leaderboards.
- */
-function invalidDidResponse(c: Context<{ Bindings: Env }>) {
-  return c.json(
-    {
-      didResolutionMetadata: { error: "invalidDid" },
-      didDocument: null,
-      didDocumentMetadata: {},
-    },
-    400,
-  );
-}
-
 /** Resolve a DID and record analytics. Always returns a DIF resolution result. */
 async function resolveAndTrack(
   c: Context<{ Bindings: Env }>,
   did: string,
   /** The request's query parameters: resolution options (D20). */
   query: Record<string, string[]> = {},
+  /** The `accept` option of a bare-document request (D18). */
+  accept?: string,
 ): Promise<ThisDidResolution> {
   let result: ThisDidResolution;
   try {
@@ -175,22 +224,19 @@ async function resolveAndTrack(
         },
       },
       query,
+      accept,
     );
   } catch {
-    result = {
-      didResolutionMetadata: { error: "notFound" },
-      didDocument: null,
-      didDocumentMetadata: {},
-    };
+    // An unexpected failure in ThisDID itself (DID Resolution §4.4).
+    result = errorOnly("internalError");
   }
   track(c, did, result);
   return result;
 }
 
-async function limited(
-  c: Context<{ Bindings: Env }>,
-): Promise<Response | null> {
-  if (!c.env.RESOLUTION_RATE_LIMITER) return null;
+/** Whether this client is over the resolution rate limit. */
+async function overLimit(c: Context<{ Bindings: Env }>): Promise<boolean> {
+  if (!c.env.RESOLUTION_RATE_LIMITER) return false;
   // Bucket strictly by the Cloudflare-set connecting IP. The client-supplied
   // Authorization header must NEVER influence the key: it is attacker-chosen,
   // so keying on it lets a caller mint an unlimited stream of fresh buckets
@@ -202,30 +248,58 @@ async function limited(
   );
   const key = `client:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
   const { success } = await c.env.RESOLUTION_RATE_LIMITER.limit({ key });
-  return success
-    ? null
-    : c.json(
-        {
-          didResolutionMetadata: { error: "rateLimitExceeded" },
-          didDocument: null,
-          didDocumentMetadata: {},
-        },
-        429,
-      );
+  return !success;
 }
 
-// ── DIF Universal Resolver HTTP binding ────────────────────────────────────
-app.get("/1.0/identifiers/:did{.+}", async (c) => {
-  const blocked = await limited(c);
-  if (blocked) return blocked;
+/** The rate limit's answer outside the resolution routes (MCP, outbound health). */
+async function limited(
+  c: Context<{ Bindings: Env }>,
+): Promise<Response | null> {
+  return (await overLimit(c))
+    ? c.json(publicErrorResult("rateLimitExceeded"), 429)
+    : null;
+}
+
+/**
+ * One resolution request over the HTTP(S) binding: rate limit, the DID
+ * (D15), the representation (D18), then resolution.
+ */
+async function resolutionRoute(c: Context<{ Bindings: Env }>) {
+  const representation = negotiate(c.req.header("accept"));
+  if (await overLimit(c)) {
+    return respond(representation, errorOnly("rateLimitExceeded"));
+  }
   // Hono already percent-decodes the route param exactly once; decoding again
   // would corrupt any DID whose identifier legitimately contains a `%XX`
   // (e.g. `did:web:example.com%3A3000`, a host with a port).
-  const did = c.req.param("did").trim();
-  if (did.length > 4096 || !isDidOrDidUrl(did)) return invalidDidResponse(c);
-  const result = await resolveAndTrack(c, did, c.req.queries());
-  return resolutionResponse(result);
-});
+  const did = (c.req.param("did") ?? "").trim();
+  // DID Resolution §4.4 step 1: a DID, and nothing else (D15). Neither a DID
+  // URL nor any other input is resolved or recorded.
+  if (did.length > 4096 || !isDid(did)) {
+    return respond(
+      representation,
+      errorOnly(
+        "invalidDid",
+        did.length <= 4096 && isDidOrDidUrl(did)
+          ? DID_URL_NOT_A_DID
+          : undefined,
+      ),
+    );
+  }
+  if (representation.kind === "none") {
+    return notAcceptable(representation.requested);
+  }
+  const result = await resolveAndTrack(
+    c,
+    did,
+    c.req.queries(),
+    representation.kind === "document" ? representation.accept : undefined,
+  );
+  return respond(representation, result);
+}
+
+// ── DIF Universal Resolver HTTP binding ────────────────────────────────────
+app.get("/1.0/identifiers/:did{.+}", (c) => resolutionRoute(c));
 
 // ── MCP Streamable HTTP (stateless JSON-RPC) ───────────────────────────────
 app.use("/mcp", cors());
@@ -437,6 +511,8 @@ app.get("/analytics", async (c) => {
     return c.json(await getStats(c.env, parseFilter(new URL(c.req.url))));
   return c.html(renderDashboard());
 });
+// ThisDID's own error types, the `type` URLs of src/did-errors.ts (D16).
+app.get("/errors", (c) => c.html(renderErrorsPage()));
 // Legacy path — permanently moved (keeps old links and bookmarks working).
 app.get("/dashboard", (c) => c.redirect("/analytics", 301));
 
@@ -455,17 +531,7 @@ app.all("/directory/*", (c) =>
 // `did:...` deep links (e.g. thisdid.com/did:web:example.com) resolve to JSON
 // when JSON is requested, otherwise fall through to the SPA which reads them.
 app.get("/:did{did:.+}", async (c) => {
-  if (wantsJson(c.req.header("accept"))) {
-    const blocked = await limited(c);
-    if (blocked) return blocked;
-    // Hono already percent-decodes the route param exactly once; decoding again
-    // would corrupt any DID whose identifier legitimately contains a `%XX`
-    // (e.g. `did:web:example.com%3A3000`, a host with a port).
-    const did = c.req.param("did").trim();
-    if (did.length > 4096 || !isDidOrDidUrl(did)) return invalidDidResponse(c);
-    const result = await resolveAndTrack(c, did, c.req.queries());
-    return resolutionResponse(result);
-  }
+  if (wantsMachineReadable(c.req.header("accept"))) return resolutionRoute(c);
   return c.env.ASSETS.fetch(c.req.raw);
 });
 
@@ -485,7 +551,7 @@ app.get("/", async (c) => {
 // ── Everything else → static SPA assets ────────────────────────────────────
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-// Last-resort safety net: never leak a stack trace; always structured JSON.
-app.onError((_err, c) => c.json({ error: "internalError" }, 500));
+// Last-resort safety net: never leak a stack trace; always an RFC 9457 body.
+app.onError(() => problemResponse(problemFor("internalError"), 500));
 
 export default app;

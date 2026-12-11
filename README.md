@@ -38,8 +38,8 @@ authoritative specifications and projects:
   Candidate Recommendation Draft of 30 November 2026, the
   [latest published version](https://www.w3.org/TR/did-resolution/): DID resolution, DID URL
   dereferencing, resolution options, resolution metadata, DID document metadata, error handling,
-  result structures, and the HTTP(S) binding. ThisDID does not conform to it yet; see
-  [DID Resolution version](#did-resolution-version).
+  result structures, and the HTTP(S) binding. ThisDID's resolver follows it; see
+  [DID Resolution version](#did-resolution-version) for the details and the open points.
 - **[DID Resolution Extensions](https://www.w3.org/TR/did-extensions-resolution/)** — the W3C
   registry for extension parameters and metadata used by DID resolution implementations.
 - **[Decentralized Identifier Extensions](https://www.w3.org/TR/did-extensions/)** — the W3C index
@@ -52,7 +52,9 @@ authoritative specifications and projects:
   the W3C Group Note last published on 29 April 2024; its undated address now redirects to
   Decentralized Identifier Extensions, above. Its
   [§10.2](https://www.w3.org/TR/2024/NOTE-did-spec-registries-20240429/#error) lists the camelCase
-  resolution error values (`invalidDid`, `notFound`, `methodNotSupported`, …) that ThisDID returns today.
+  resolution error values (`invalidDid`, `notFound`, `methodNotSupported`, …). ThisDID's public API
+  now returns DID Resolution v1.0 error objects instead; these values remain in its analytics and in
+  the per-step `attempts` diagnostics.
 - **[DIF Universal Resolver](https://github.com/decentralized-identity/universal-resolver)** — the
   DIF resolver architecture and driver ecosystem behind the interoperable
   `GET /1.0/identifiers/{did}` interface implemented by ThisDID.
@@ -91,17 +93,39 @@ W3C has published DID Resolution 80 times since the First Public Working Draft o
 3 December 2024 to 16 July 2026 carried the title "v0.3", later ones "v1". The current version is the
 [Candidate Recommendation Draft of 30 November 2026](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/).
 
-**ThisDID today follows the drafts published before 29 May 2025**, for example the
-[Working Draft of 22 May 2025](https://www.w3.org/TR/2025/WD-did-resolution-20250522/), not v1.0:
+**ThisDID follows v1.0, the Candidate Recommendation Draft of 30 November 2026** (API version 3.0).
+Until then it followed the drafts published before 29 May 2025. What v1.0 means for clients:
 
-- errors are camelCase strings (`notFound`); v1.0 uses objects whose `type` is a URL
-  (`https://www.w3.org/ns/did#NOT_FOUND`);
-- the full result is labelled `application/ld+json;profile="https://w3id.org/did-resolution"`; v1.0
-  uses `application/did-resolution` and returns the bare DID document for a DID document media type;
-- DID URLs are accepted at `/1.0/identifiers`; v1.0's `resolve` takes a DID only;
-- resolution options sent in the HTTP query string are not read.
+- **A DID, never a DID URL.** `resolve` takes a DID alone
+  ([§4.4](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#resolving-algorithm)): a path,
+  query or fragment after the DID is answered with `INVALID_DID` (400).
+- **Errors are objects.** `didResolutionMetadata.error` is an
+  [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) object whose `type` is a URL
+  ([§8](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#errors)), such as
+  `https://www.w3.org/ns/did#NOT_FOUND`, with the HTTP status of
+  [§9.1](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#bindings-https). ThisDID's own
+  types, for outages and rate limits, are defined at [thisdid.com/errors](https://thisdid.com/errors).
+- **Not found means not found.** `NOT_FOUND` is returned only when a route said the DID does not
+  exist. When every route failed before answering (a network failure, a timeout, an unexpected
+  reply), the answer is ThisDID's `PROVIDERS_UNAVAILABLE` (503): nothing is known about the DID.
+- **The Accept header chooses the answer.** `application/did-resolution` (or no Accept, or `*/*`)
+  returns the whole DID resolution result; `application/did+ld+json` or `application/did+json`
+  returns the bare DID document, with the result's `contentType` as Content-Type.
+- **A deactivated DID** is answered with HTTP 410, a null `didDocument` and
+  `didDocumentMetadata.deactivated: true`, also when a version is asked for, until
+  [w3c/did-resolution#397](https://github.com/w3c/did-resolution/issues/397) settles.
+- **Resolution options** (`versionId`, `versionTime`, `noCache`, …) are read from the query string.
 
-Bringing ThisDID to v1.0 is planned; this section changes when it ships.
+**Where ThisDID chooses, or departs from v1.0:**
+
+- `application/ld+json` and `application/json` still return the whole result, labelled
+  `application/ld+json;profile="https://w3id.org/did-resolution"`, for clients written for the
+  earlier drafts.
+- `application/did` is not served (406): no driver produces DID 1.1 documents yet.
+- v1.0 does not say what to send when a bare document is asked for and the DID is deactivated, or
+  when the request fails. ThisDID sends the whole result (410) in the first case, and the error
+  object as `application/problem+json` in the second.
+- The optional POST binding is not offered.
 
 **The upstream resolvers ThisDID falls back to** were checked on 11 December 2026. None states a
 dated version of the specification, and none follows v1.0 in full. ThisDID never forwards an
@@ -364,9 +388,21 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   Open, no key.
 
 The chain is tried top-to-bottom; the first step that returns a usable DID document wins,
-otherwise the next step is attempted. When every step fails, the answer is the first definite
-error a step gave (for example `invalidDidDocument`); otherwise `unsupportedDidMethod` if a step
-said so; otherwise `rateLimited` when every step was throttled; otherwise `notFound`.
+otherwise the next step is attempted. A deactivated DID is an answer too. When every step fails,
+the answer is, in this order:
+
+1. a verdict about the DID or its document other than "not found" that a step gave, for example
+   `invalidDidDocument`;
+2. `notFound`, only when a step said so;
+3. when no step could serve the request at all, `featureNotSupported` if every step said so,
+   otherwise `methodNotSupported`;
+4. `rateLimited` when every step that could answer was throttled;
+5. otherwise `providersUnavailable`: a network failure, a timeout or an unexpected reply says
+   nothing about the DID, so it is never reported as `notFound`.
+
+A code that ThisDID's own driver reports, but that is not a registered DID Resolution error, is
+treated like a network failure too. These are the internal codes, as the analytics record them;
+the public API turns each into its error object.
 
 #### Routing flows
 
@@ -627,8 +663,9 @@ Base: `https://thisdid.com`
 
 | Method | Path                     | Description                                                                                                                                                        |
 | ------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/1.0/identifiers/{did}` | Resolve a DID (DIF Universal Resolver HTTP binding).                                                                                                               |
+| `GET`  | `/1.0/identifiers/{did}` | Resolve a DID (the W3C DID Resolution HTTP(S) binding, compatible with the DIF Universal Resolver's).                                                              |
 | `GET`  | `/{did}` (Accept: json)  | Resolve via a root deep link.                                                                                                                                      |
+| `GET`  | `/errors`                | The definitions of ThisDID's own error types.                                                                                                                      |
 | `GET`  | `/methods`               | Configured method routes and featured method metadata.                                                                                                             |
 | `GET`  | `/health`                | Liveness probe.                                                                                                                                                    |
 | `GET`  | `/health/outbound`       | Resolves two fixed canaries whose routes leave the zone (did:cid through Archon's Gatekeeper, did:plc through plc.directory); 503 when one fails. Cached for 60 s. |
@@ -641,8 +678,22 @@ Base: `https://thisdid.com`
 | `GET`  | `/recent`                | Live resolution feed, cursor-paginated (`?before=&limit=`).                                                                                                        |
 
 ```bash
-curl -H 'Accept: application/json' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
+curl -H 'Accept: application/did-resolution' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
+curl -H 'Accept: application/did+ld+json' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
 ```
+
+**What the Accept header selects**
+([DID Resolution §9.1](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#bindings-https)):
+
+| Accept                                            | Answer                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `application/did-resolution`, none, or `*/*`      | the whole DID resolution result, `Content-Type: application/did-resolution`                                                     |
+| `application/did+ld+json`, `application/did+json` | the bare DID document, `Content-Type` = the result's `contentType`; 406 if the document is not available in that representation |
+| `application/ld+json`, `application/json`         | the whole result, labelled `application/ld+json;profile="https://w3id.org/did-resolution"` (earlier drafts)                     |
+| `application/did`, or nothing ThisDID can serve   | 406                                                                                                                             |
+
+q-values are honoured. When a bare document was asked for and the request fails, the error comes
+as `application/problem+json`.
 
 **Resolution options** travel as query parameters, with the DID URL-encoded
 ([DID Resolution §9.1](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#bindings-https)):
@@ -666,17 +717,49 @@ are the client's, so they are not recorded in the analytics.
 curl -H 'Accept: application/json' 'https://thisdid.com/1.0/identifiers/did%3Acid%3Abagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq?versionSequence=1'
 ```
 
-Errors follow the DIF binding: `invalidDid` and `invalidOptions` → 400, `notFound` → 404,
-`unsupportedDidMethod` / `methodNotSupported` and `featureNotSupported` → 501,
-`representationNotSupported` → 406, `rateLimited` (every upstream throttled) → 503, any other
-error → 500. Upstream error codes are canonicalized to the camelCase
-keywords of [DID Core v1.0 §7.1.2](https://www.w3.org/TR/2022/REC-did-core-20220719/#did-resolution-metadata) and the
-DID Resolution drafts before 29 May 2025 (upstreams that follow later drafts send names such as
-`METHOD_NOT_SUPPORTED`, or URLs such as `https://www.w3.org/ns/did#NOT_FOUND`); see
-[DID Resolution version](#did-resolution-version). Failed resolutions carry sanitized
-per-step `attempts` diagnostics — including the local drivers' own messages — so the API is
-self-diagnosing. Resolution and MCP routes can also return 429 when the Cloudflare rate
-limiter is configured.
+**Errors** are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) objects in
+`didResolutionMetadata.error`
+([DID Resolution §8](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#errors)), for example:
+
+```json
+{
+  "type": "https://www.w3.org/ns/did#NOT_FOUND",
+  "title": "DID not found",
+  "detail": "The DID resolver was unable to find the DID document resulting from this resolution request."
+}
+```
+
+| HTTP | Error type                                                                           |
+| ---- | ------------------------------------------------------------------------------------ |
+| 400  | `INVALID_DID` (not a DID, or a DID URL), `INVALID_OPTIONS`                           |
+| 404  | `NOT_FOUND`, only when a route said the DID does not exist                           |
+| 406  | `REPRESENTATION_NOT_SUPPORTED`                                                       |
+| 410  | not an error: the DID is deactivated (`didDocumentMetadata.deactivated: true`)       |
+| 429  | ThisDID's `RATE_LIMIT_EXCEEDED`: this client sent too many requests                  |
+| 500  | `INVALID_DID_DOCUMENT`, `INTERNAL_ERROR`                                             |
+| 501  | `METHOD_NOT_SUPPORTED`, `FEATURE_NOT_SUPPORTED`                                      |
+| 503  | ThisDID's `PROVIDERS_UNAVAILABLE` or `PROVIDERS_RATE_LIMITED`: no route could answer |
+
+The `https://www.w3.org/ns/did#…` types are the specification's; ThisDID's own are defined at
+[thisdid.com/errors](https://thisdid.com/errors), each refining `INTERNAL_ERROR`. A method-specific
+code (for example `invalidPublicKeyLength`) is reported under the closest §8 type, with the code in
+`detail`. Upstream error codes are read whatever their spelling (`notFound`, `NOT_FOUND`,
+`https://www.w3.org/ns/did#NOT_FOUND`); see [DID Resolution version](#did-resolution-version).
+Failed resolutions carry sanitized per-step `attempts` diagnostics — including the local drivers'
+own messages — so the API is self-diagnosing.
+
+<a id="api-3-0"></a>
+
+**Changes in API 3.0 (DID Resolution v1.0)** — what a client written for the earlier API must
+change:
+
+- read `didResolutionMetadata.error` as an object, by its `type` URL, instead of a string;
+- send a DID, not a DID URL;
+- expect 410 with a null document for a deactivated DID, and 503 `PROVIDERS_UNAVAILABLE` where a
+  failed lookup used to say `notFound`;
+- send `Accept: application/did-resolution` for the whole result: a DID document media type in
+  Accept now returns the bare document;
+- don't add query parameters that are not resolution options: they are `FEATURE_NOT_SUPPORTED`.
 
 `POST /mcp` requires `Content-Type: application/json` and accepts request bodies up to 64 KiB.
 JSON-RPC batch requests are intentionally unsupported; notifications return HTTP 202 with no body.
@@ -687,12 +770,12 @@ JSON-RPC batch requests are intentionally unsupported; notifications return HTTP
 resolver to AI agents / MCP clients as callable tools — point any MCP-compatible agent at
 `https://thisdid.com/mcp`:
 
-| Tool                  | Description                                                                                  | Args     |
-| --------------------- | -------------------------------------------------------------------------------------------- | -------- |
-| `resolve_did`         | Resolve a W3C DID to its DID document with routing & resolution metadata.                    | `did`    |
-| `list_did_methods`    | List configured DID method routes and featured methods.                                      | —        |
-| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method. | `method` |
-| `get_resolver_health` | Report resolver service status.                                                              | —        |
+| Tool                  | Description                                                                                        | Args                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `resolve_did`         | Resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. | `did`; optional `versionId`, `versionTime`, `accept` |
+| `list_did_methods`    | List configured DID method routes and featured methods.                                            | —                                                    |
+| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method.       | `method`                                             |
+| `get_resolver_health` | Report resolver service status.                                                                    | —                                                    |
 
 ### Analytics (`/analytics`)
 

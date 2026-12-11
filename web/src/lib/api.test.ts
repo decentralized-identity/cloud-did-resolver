@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { buildView, safeExternalUrl, validateDid } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  buildView,
+  resolveDid,
+  safeExternalUrl,
+  splitDidUrl,
+  validateDid,
+} from "./api";
 import type { DIDDocument, DIDResolutionResult } from "./types";
 
 describe("web resolver input handling", () => {
@@ -215,5 +221,112 @@ describe("web resolver input handling", () => {
     const view = buildView(did, resolution, doc);
     expect(view.vmList[0]?.keyLabel).toBe("Key material");
     expect(view.vmList[0]?.keyValue).toBe("");
+  });
+});
+
+describe("resolveDid against the Phase 1 API (D15, D16, D18, D19)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const DID = "did:web:example.com";
+  function serve(status: number, body: unknown, contentType: string) {
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": contentType },
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("asks for the whole result and reads it", async () => {
+    const fetch = serve(
+      200,
+      {
+        didResolutionMetadata: { route: "local", resolver: "ThisDID" },
+        didDocument: { id: DID },
+        didDocumentMetadata: {},
+      },
+      "application/did-resolution",
+    );
+    const outcome = await resolveDid(DID);
+    expect(outcome.ok).toBe(true);
+    const init = (fetch.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect((init.headers as Record<string, string>).accept).toBe(
+      "application/did-resolution",
+    );
+  });
+
+  it("names an error by the fragment of its type URL, with the detail", async () => {
+    serve(
+      503,
+      {
+        didResolutionMetadata: {
+          error: {
+            type: "https://thisdid.com/errors#PROVIDERS_UNAVAILABLE",
+            title: "No route could answer",
+            detail: "No route could answer: local (timeout).",
+          },
+        },
+        didDocument: null,
+        didDocumentMetadata: {},
+      },
+      "application/did-resolution",
+    );
+    expect(await resolveDid(DID)).toEqual({
+      ok: false,
+      did: DID,
+      error: "PROVIDERS_UNAVAILABLE",
+      detail: "No route could answer: local (timeout).",
+    });
+  });
+
+  it("shows a deactivated DID as an answer without a document", async () => {
+    serve(
+      410,
+      {
+        didResolutionMetadata: { route: "local" },
+        didDocument: null,
+        didDocumentMetadata: { deactivated: true },
+      },
+      "application/did-resolution",
+    );
+    const outcome = await resolveDid(DID);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.view.isDeactivated).toBe(true);
+    expect(outcome.view.deactivated).toBe("Yes");
+    expect(JSON.parse(outcome.view.json).didDocument).toBeNull();
+  });
+
+  it("resolves the DID of a DID URL and says the rest was not applied", async () => {
+    const fetch = serve(
+      200,
+      {
+        didResolutionMetadata: {},
+        didDocument: { id: DID },
+        didDocumentMetadata: {},
+      },
+      "application/did-resolution",
+    );
+    const outcome = await resolveDid(`${DID}#key-1`);
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe(
+      `/1.0/identifiers/${encodeURIComponent(DID)}`,
+    );
+    expect(outcome.ok && outcome.view.notice).toMatch(
+      /#key-1.*was not applied/,
+    );
+  });
+
+  it("splits DID URLs at the first path, query or fragment", () => {
+    expect(splitDidUrl("did:web:example.com:user/a?b=c#d")).toEqual({
+      did: "did:web:example.com:user",
+      rest: "/a?b=c#d",
+    });
+    expect(splitDidUrl("did:key:z6Mk")).toEqual({
+      did: "did:key:z6Mk",
+      rest: "",
+    });
   });
 });

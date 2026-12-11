@@ -57,6 +57,15 @@ const REGISTERED_UPSTREAM_CODES: ReadonlySet<string> = new Set(
   Object.values(CANONICAL_CODES),
 );
 
+/**
+ * Whether a code is a registered answer (G5). The orchestrator applies the
+ * same rule to ThisDID's own drivers (D17): an unregistered code says nothing
+ * about the DID.
+ */
+export function isRegisteredCode(code: string): boolean {
+  return REGISTERED_UPSTREAM_CODES.has(code);
+}
+
 /** Godiddy answers its free-tier limit with HTTP 403 (seen 2026-12-11), not 429. */
 const GODIDDY_QUOTA_TEXT =
   /limits of your free Godiddy account|Too many Universal Resolver requests/i;

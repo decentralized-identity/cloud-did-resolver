@@ -8,7 +8,13 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 
 export interface ResolveError {
   ok: false;
+  /**
+   * The error type's name: the fragment of its URL (`NOT_FOUND`,
+   * `PROVIDERS_UNAVAILABLE`, …), per W3C DID Resolution §8.
+   */
   error: string;
+  /** The error object's `detail`, when the server sent one. */
+  detail?: string;
   did: string;
 }
 
@@ -55,6 +61,10 @@ export interface ResultView {
   documentMeta: [string, string][];
   /** Pretty-printed full resolution envelope (didResolutionMetadata + didDocument + didDocumentMetadata). */
   json: string;
+  /** True when the DID has been deactivated: there is no DID document. */
+  isDeactivated: boolean;
+  /** Set when a DID URL was entered: what was resolved, and what was not applied. */
+  notice?: string;
 }
 
 export interface VmCard {
@@ -249,6 +259,16 @@ export function safeExternalUrl(value: string): string | null {
   }
 }
 
+/**
+ * Split a DID URL into its DID and the rest (path, query, fragment). ThisDID
+ * resolves DIDs only (W3C DID Resolution §4.4); the rest is not applied.
+ */
+export function splitDidUrl(input: string): { did: string; rest: string } {
+  const q = input.trim();
+  const match = /^(did:[^:/?#]+:[^/?#]+)(.*)$/.exec(q);
+  return match ? { did: match[1], rest: match[2] } : { did: q, rest: "" };
+}
+
 /** Basic client-side DID syntax check (server validates authoritatively). */
 export function validateDid(input: string): string | null {
   const q = input.trim();
@@ -263,6 +283,7 @@ export function buildView(
   did: string,
   resolution: DIDResolutionResult,
   doc: DIDDocument,
+  notice?: string,
 ): ResultView {
   const method = did.split(":")[1]?.toLowerCase() ?? "";
   const meta = resolution.didResolutionMetadata;
@@ -398,11 +419,14 @@ export function buildView(
   // so didResolutionMetadata and didDocumentMetadata are visible/copyable.
   const json = JSON.stringify(resolution, null, 2);
 
+  const isDeactivated = dm.deactivated === true;
   const healthRows: HealthRow[] = [
     { label: "Verification methods", value: String(vms.length) },
     { label: "Key relationships", value: String(relList.length) },
     { label: "Service endpoints", value: String(svc.length) },
-    { label: "Resolution format", value: "DID Core shape", good: true },
+    isDeactivated
+      ? { label: "DID document", value: "None: the DID is deactivated" }
+      : { label: "Resolution format", value: "DID Core shape", good: true },
   ];
 
   return {
@@ -427,25 +451,34 @@ export function buildView(
     svcList,
     healthRows,
     json,
+    isDeactivated,
+    ...(notice ? { notice } : {}),
   };
 }
+
+/** The response types the API answers resolution requests with. */
+const RESOLUTION_TYPES =
+  /application\/(did-resolution|problem\+json|[\w.+-]*json)/i;
 
 export async function resolveDid(
   input: string,
   signal?: AbortSignal,
 ): Promise<ResolveOutcome> {
-  const did = input.trim();
+  // A DID URL: resolve its DID, and say plainly that the rest was not applied.
+  const { did, rest } = splitDidUrl(input);
+  const notice = rest
+    ? `ThisDID resolved the DID ${did}. The rest of the DID URL you entered (${rest.length > 80 ? rest.slice(0, 80) + "…" : rest}) was not applied: ThisDID resolves DIDs, and does not dereference DID URLs.`
+    : undefined;
   const res = await fetch(
     `${API_BASE}/1.0/identifiers/${encodeURIComponent(did)}`,
     {
-      headers: {
-        accept: 'application/ld+json;profile="https://w3id.org/did-resolution"',
-      },
+      // The whole DID resolution result (W3C DID Resolution §9.1).
+      headers: { accept: "application/did-resolution" },
       signal,
     },
   );
   const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.includes("json"))
+  if (!RESOLUTION_TYPES.test(contentType))
     throw new Error(`Unexpected response type (${res.status})`);
   const resolution = (await res.json()) as DIDResolutionResult;
   if (
@@ -455,22 +488,36 @@ export async function resolveDid(
   ) {
     throw new Error("Invalid resolution response");
   }
+  // Errors are RFC 9457 objects whose `type` is a URL (W3C DID Resolution §8):
+  // the fragment names the error.
   const rawError: unknown = resolution.didResolutionMetadata?.error;
-  const err =
-    typeof rawError === "string"
-      ? rawError
-      : rawError && typeof rawError === "object"
-        ? "upstreamError"
-        : undefined;
-  if (err || !resolution.didDocument) {
-    return { ok: false, did, error: err ?? "notFound" };
+  if (rawError) {
+    const problem =
+      typeof rawError === "object" ? (rawError as Record<string, unknown>) : {};
+    const type = typeof problem.type === "string" ? problem.type : "";
+    return {
+      ok: false,
+      did,
+      error: type.includes("#")
+        ? type.slice(type.lastIndexOf("#") + 1)
+        : typeof rawError === "string"
+          ? rawError
+          : "INTERNAL_ERROR",
+      ...(typeof problem.detail === "string" ? { detail: problem.detail } : {}),
+    };
   }
+  // A deactivated DID is an answer with no DID document (§4.4; HTTP 410).
+  const deactivated = resolution.didDocumentMetadata?.deactivated === true;
+  const doc =
+    resolution.didDocument ??
+    (deactivated ? ({ id: did } as DIDDocument) : null);
+  if (!doc) return { ok: false, did, error: "NOT_FOUND" };
   return {
     ok: true,
     did,
     method: did.split(":")[1]?.toLowerCase() ?? "",
     resolution,
-    doc: resolution.didDocument,
-    view: buildView(did, resolution, resolution.didDocument),
+    doc,
+    view: buildView(did, resolution, doc, notice),
   };
 }

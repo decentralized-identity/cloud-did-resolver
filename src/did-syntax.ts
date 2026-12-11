@@ -31,6 +31,9 @@ const DID_URL = new RegExp(
     `(?:#(?:${PCHAR}|[/?])*)?$`, // [ "#" fragment ]
 );
 
+/** DID Core §3.1 alone: the `did` rule, with no path, query or fragment. */
+const DID_ONLY = new RegExp(`^did:([a-z0-9]+):(?:${IDCHAR}*:)*${IDCHAR}+$`);
+
 /** The method name of a syntactically valid DID or DID URL, otherwise null. */
 export function didMethod(input: string): string | null {
   return DID_URL.exec(input)?.[1] ?? null;
@@ -39,4 +42,13 @@ export function didMethod(input: string): string | null {
 /** True when `input` is a DID or DID URL per DID Core §3.1 / §3.2. */
 export function isDidOrDidUrl(input: string): boolean {
   return DID_URL.test(input);
+}
+
+/**
+ * True when `input` is a DID per DID Core §3.1 — not a DID URL. DID
+ * Resolution §4.4 step 1 validates its input against the `did` rule alone, so
+ * the resolution routes answer INVALID_DID to a DID URL (Phase 1, D15).
+ */
+export function isDid(input: string): boolean {
+  return DID_ONLY.test(input);
 }

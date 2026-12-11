@@ -1,18 +1,37 @@
 import { FEATURED_METHODS, ALL_METHODS } from "../methods";
 
+/**
+ * An error response: the whole result with an RFC 9457 `error`, or the error
+ * object alone as `application/problem+json` when a bare document was asked for.
+ */
+const errorContent = {
+  "application/did-resolution": {
+    schema: { $ref: "#/components/schemas/DIDResolutionResult" },
+  },
+  "application/problem+json": {
+    schema: { $ref: "#/components/schemas/ProblemDetails" },
+  },
+};
+
 /** OpenAPI 3.1 document for the ThisDID Resolver API. `origin` sets the server URL. */
 export function openApiSpec(origin: string) {
   return {
     openapi: "3.1.0",
     info: {
       title: "ThisDID DIF Universal DID Resolver API",
-      version: "2.2.0",
+      version: "3.0.0",
       description:
         "ThisDID is a DIF Universal DID Resolver built on W3C DID Core v1.0. It implements the DIF " +
         "Universal Resolver HTTP binding (`GET /1.0/identifiers/{did}`) with smart routing: each method " +
         "is resolved through an ordered fallback chain of TS Universal Resolver drivers plus the " +
         "Godiddy, GoPlausible (did:algo and did:nfd only), Archon and OYD (did:oyd only) resolvers. ThisDID was built and donated to DIF " +
-        "by GoPlausible, which continues to maintain it. Additional resolver integrations are welcome.",
+        "by GoPlausible, which continues to maintain it. Additional resolver integrations are welcome.\n\n" +
+        "**API 3.0 follows W3C DID Resolution v1.0 (CRD 2026-11-30).** Breaking changes for clients of 2.x: " +
+        "`didResolutionMetadata.error` is an RFC 9457 object read by its `type` URL, not a string; a DID URL is " +
+        "answered with INVALID_DID; a deactivated DID is HTTP 410 with a null document; a lookup that no route " +
+        "could answer is 503 PROVIDERS_UNAVAILABLE instead of notFound; a DID document media type in Accept " +
+        "returns the bare document (send `application/did-resolution` for the whole result); query parameters " +
+        "that are not resolution options are FEATURE_NOT_SUPPORTED. ThisDID's own error types: https://thisdid.com/errors.",
       license: { name: "MIT" },
     },
     servers: [{ url: origin }],
@@ -38,7 +57,11 @@ export function openApiSpec(origin: string) {
           operationId: "resolveDid",
           summary: "Resolve a DID to its DID document",
           description:
-            "Resolves a Decentralized Identifier and returns a W3C DID Resolution Result. " +
+            "The HTTP(S) binding of W3C DID Resolution (CRD 2026-11-30, §9.1). Resolves a DID and returns " +
+            "either the whole DID resolution result or the bare DID document, as the Accept header asks. " +
+            "Errors are RFC 9457 objects in `didResolutionMetadata.error` (§8), with the HTTP status of §9.1; " +
+            "ThisDID's own error types are defined at https://thisdid.com/errors. A deactivated DID is answered " +
+            "with HTTP 410, a null `didDocument` and `didDocumentMetadata.deactivated: true` (§4.4). " +
             "The `didResolutionMetadata` is extended with ThisDID routing fields " +
             "(`route`, `resolver`, `network`, `durationMs`, `via`, and `verification` for methods under probation double-checking).",
           parameters: [
@@ -47,7 +70,7 @@ export function openApiSpec(origin: string) {
               in: "path",
               required: true,
               description:
-                "The DID to resolve, e.g. `did:web:identity.foundation`.",
+                "The DID to resolve, e.g. `did:web:identity.foundation`. A DID URL (with a path, query or fragment) is not a DID and is answered with INVALID_DID. URL-encode the DID when sending resolution options.",
               schema: { type: "string" },
               example: "did:web:identity.foundation",
             },
@@ -55,7 +78,8 @@ export function openApiSpec(origin: string) {
               name: "Accept",
               in: "header",
               required: false,
-              description: "Preferred DID representation media type.",
+              description:
+                '`application/did-resolution` (or no Accept, or `*/*`) for the whole DID resolution result. `application/did+ld+json` or `application/did+json` for the bare DID document in that representation (the `accept` resolution option); 406 if the document is not available in it. `application/ld+json` and `application/json` still return the whole result with the older Content-Type `application/ld+json;profile="https://w3id.org/did-resolution"`. `application/did` is not served yet (406). q-values are honoured.',
               schema: { type: "string" },
             },
             {
@@ -100,36 +124,69 @@ export function openApiSpec(origin: string) {
           ],
           responses: {
             "200": {
-              description: "Resolution result (DID document found).",
+              description:
+                "The DID resolved: the whole result, or the bare document with the result's `contentType` as Content-Type.",
               content: {
-                "application/ld+json": {
+                "application/did-resolution": {
                   schema: { $ref: "#/components/schemas/DIDResolutionResult" },
                 },
-                "application/json": {
-                  schema: { $ref: "#/components/schemas/DIDResolutionResult" },
+                'application/ld+json;profile="https://w3id.org/did-resolution"':
+                  {
+                    schema: {
+                      $ref: "#/components/schemas/DIDResolutionResult",
+                    },
+                  },
+                "application/did+ld+json": {
+                  schema: { $ref: "#/components/schemas/DIDDocument" },
+                },
+                "application/did+json": {
+                  schema: { $ref: "#/components/schemas/DIDDocument" },
                 },
               },
             },
             "400": {
               description:
-                "Invalid DID syntax (`error: invalidDid`), or invalid resolution options (`error: invalidOptions`): repeated, both `versionId` and `versionTime`, a malformed `versionTime`, or `accept` sent as a query parameter instead of the Accept header.",
+                "INVALID_DID: not a DID, or a DID URL. INVALID_OPTIONS: an option repeated, both `versionId` and `versionTime`, a malformed `versionTime`, or `accept` sent as a query parameter instead of the Accept header.",
+              content: errorContent,
             },
-            "404": { description: "DID not found (`error: notFound`)." },
+            "404": {
+              description:
+                "NOT_FOUND: a route said the DID does not exist. Never returned for a network failure or a timeout.",
+              content: errorContent,
+            },
             "406": {
               description:
-                "Requested representation is unsupported (`error: representationNotSupported`).",
+                "REPRESENTATION_NOT_SUPPORTED: no requested media type can be served, or the DID document is not available in the requested representation.",
+              content: errorContent,
+            },
+            "410": {
+              description:
+                "The DID is deactivated: `didDocument` is null and `didDocumentMetadata.deactivated` is true. Not an error.",
+              content: {
+                "application/did-resolution": {
+                  schema: { $ref: "#/components/schemas/DIDResolutionResult" },
+                },
+              },
             },
             "429": {
               description:
-                "Gateway rate limit exceeded (`error: rateLimitExceeded`).",
+                "RATE_LIMIT_EXCEEDED (https://thisdid.com/errors#RATE_LIMIT_EXCEEDED): this client sent too many requests.",
+              content: errorContent,
+            },
+            "500": {
+              description:
+                "INVALID_DID_DOCUMENT: a route returned a malformed DID document, or one for another DID. INTERNAL_ERROR: an unexpected error.",
+              content: errorContent,
             },
             "501": {
               description:
-                "Unsupported DID method (`error: unsupportedDidMethod`), or a resolution option no route can honour for this method (`error: featureNotSupported`).",
+                "METHOD_NOT_SUPPORTED: no route serves the DID method. FEATURE_NOT_SUPPORTED: a resolution option no route can honour for this method.",
+              content: errorContent,
             },
             "503": {
               description:
-                "Every routed provider was rate-limiting the resolver (`error: rateLimited`) — an upstream quota condition, not a client one; retry later.",
+                "PROVIDERS_UNAVAILABLE: every route failed before answering (network failure, timeout, unexpected reply). PROVIDERS_RATE_LIMITED: every route was rate-limited. Nothing is known about the DID; retry later.",
+              content: errorContent,
             },
           },
         },
@@ -351,6 +408,30 @@ export function openApiSpec(origin: string) {
           },
           required: ["id", "network"],
         },
+        ProblemDetails: {
+          type: "object",
+          description:
+            "An RFC 9457 error object (W3C DID Resolution §8). `type` is a URL: https://www.w3.org/ns/did#… for the specification's types, https://thisdid.com/errors#… for ThisDID's own.",
+          properties: {
+            type: {
+              type: "string",
+              format: "uri",
+              example: "https://www.w3.org/ns/did#NOT_FOUND",
+            },
+            title: { type: "string" },
+            detail: { type: "string" },
+            status: {
+              type: "integer",
+              description: "Only in `application/problem+json` bodies.",
+            },
+          },
+          required: ["type", "title"],
+        },
+        DIDDocument: {
+          type: "object",
+          properties: { id: { type: "string" } },
+          required: ["id"],
+        },
         DIDResolutionResult: {
           type: "object",
           properties: {
@@ -360,7 +441,7 @@ export function openApiSpec(origin: string) {
               type: "object",
               properties: {
                 contentType: { type: "string" },
-                error: { type: "string" },
+                error: { $ref: "#/components/schemas/ProblemDetails" },
                 route: { type: "string", enum: ["local", "upstream"] },
                 verification: {
                   type: "object",

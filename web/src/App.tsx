@@ -16,15 +16,25 @@ import { resolveDid, validateDid, type ResolveOk } from "./lib/api";
 import { fetchStats, type LiveStatsData } from "./lib/stats";
 import { useCopy, useTheme } from "./hooks";
 
+/**
+ * What each error type means to a visitor, keyed by the fragment of its URL
+ * (W3C DID Resolution §8 types, and ThisDID's own at /errors).
+ */
 const ERROR_COPY: Record<string, string> = {
-  invalidDid: "That doesn’t look like a DID. Format: did:<method>:<id>",
-  notFound: "No DID document was found for this identifier.",
-  unsupportedDidMethod: "That DID method isn’t supported yet — try another.",
-  representationNotSupported: "This DID could not be represented as JSON-LD.",
-  upstreamError: "An upstream resolver could not complete this resolution.",
-  internalError: "A resolver driver encountered an internal error.",
-  invalidDidDocument:
-    "A resolver returned a DID document for a different identifier, so ThisDID rejected it.",
+  INVALID_DID: "That doesn’t look like a DID. Format: did:<method>:<id>",
+  NOT_FOUND: "No DID document was found for this identifier.",
+  METHOD_NOT_SUPPORTED: "That DID method isn’t supported yet — try another.",
+  REPRESENTATION_NOT_SUPPORTED:
+    "This DID document is not available in the requested representation.",
+  INVALID_DID_DOCUMENT:
+    "A resolver returned a DID document that is not valid for this DID, so ThisDID rejected it.",
+  INTERNAL_ERROR: "The resolver hit an unexpected error. Try again shortly.",
+  PROVIDERS_UNAVAILABLE:
+    "No resolver could answer right now (a network failure or a timeout), so nothing is known about this DID yet. Try again shortly.",
+  PROVIDERS_RATE_LIMITED:
+    "Every resolver for this method is limiting requests right now, so nothing is known about this DID yet. Try again shortly.",
+  RATE_LIMIT_EXCEEDED:
+    "Too many requests from this connection. Wait a minute and try again.",
 };
 
 export function App() {
@@ -77,7 +87,9 @@ export function App() {
       setProgress(100);
       if (!outcome.ok) {
         setError(
-          ERROR_COPY[outcome.error] ?? `Resolution failed (${outcome.error}).`,
+          ERROR_COPY[outcome.error] ??
+            outcome.detail ??
+            `Resolution failed (${outcome.error}).`,
         );
         setResolving(false);
         return;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleMcp } from "./mcp";
 import type { Env } from "./types";
 
@@ -52,5 +52,91 @@ describe("MCP endpoint handler", () => {
       const response = await handleMcp(request, env);
       expect(response?.error).toMatchObject({ code: -32600 });
     }
+  });
+});
+
+describe("resolve_did (Phase 1: D15, D16, D18, D20)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const call = async (args: Record<string, unknown>, callEnv = env) => {
+    const response = await handleMcp(
+      {
+        jsonrpc: "2.0",
+        id: 9,
+        method: "tools/call",
+        params: { name: "resolve_did", arguments: args },
+      },
+      callEnv,
+    );
+    const result = response?.result as {
+      content: Array<{ text: string }>;
+      isError: boolean;
+    };
+    return {
+      isError: result.isError,
+      body: JSON.parse(result.content[0].text),
+    };
+  };
+
+  it("answers a DID URL with an INVALID_DID error object", async () => {
+    const { isError, body } = await call({ did: "did:web:example.com#key-1" });
+    expect(isError).toBe(true);
+    expect(body.didResolutionMetadata.error).toMatchObject({
+      type: "https://www.w3.org/ns/did#INVALID_DID",
+      title: "Invalid DID",
+    });
+  });
+
+  it("checks versionId and versionTime like the HTTP binding", async () => {
+    const both = await call({
+      did: "did:webvh:QmTestScid1234:example.com",
+      versionId: "1-QmA",
+      versionTime: "2026-01-01T00:00:00Z",
+    });
+    expect(both.body.didResolutionMetadata.error.type).toBe(
+      "https://www.w3.org/ns/did#INVALID_OPTIONS",
+    );
+    const unsupported = await call({
+      did: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+      versionId: "1",
+    });
+    expect(unsupported.body.didResolutionMetadata.error.type).toBe(
+      "https://www.w3.org/ns/did#FEATURE_NOT_SUPPORTED",
+    );
+    const wrongType = await call({ did: "did:key:z6Mk", versionId: 1 });
+    expect(wrongType.isError).toBe(true);
+  });
+
+  it("refuses an accept value it cannot serve", async () => {
+    const { isError, body } = await call({
+      did: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+      accept: "application/did",
+    });
+    expect(isError).toBe(true);
+    expect(body.error.type).toBe(
+      "https://www.w3.org/ns/did#REPRESENTATION_NOT_SUPPORTED",
+    );
+  });
+
+  it("answers REPRESENTATION_NOT_SUPPORTED when the document is in another representation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didResolutionMetadata: {},
+          didDocument: { id: "did:algo:abc" },
+          didDocumentMetadata: {},
+        }),
+      ),
+    );
+    const { isError, body } = await call(
+      { did: "did:algo:abc", accept: "application/did+json" },
+      { GOPLAUSIBLE_RESOLVER: "https://goplausible.test" } as Env,
+    );
+    expect(isError).toBe(true);
+    expect(body.didResolutionMetadata.error.type).toBe(
+      "https://www.w3.org/ns/did#REPRESENTATION_NOT_SUPPORTED",
+    );
+    expect(body.didDocument).toBeNull();
   });
 });

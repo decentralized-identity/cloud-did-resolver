@@ -4,7 +4,8 @@
  * successful result annotated with ThisDID route metadata for the UI banner.
  */
 import { parse, type DIDResolutionResult } from "did-resolver";
-import { isDidOrDidUrl } from "./did-syntax";
+import { isDid, isDidOrDidUrl } from "./did-syntax";
+import { DID_URL_NOT_A_DID } from "./did-errors";
 import {
   chainFor,
   stepAllowed,
@@ -14,7 +15,11 @@ import {
   type Step,
 } from "./resolvers/registry";
 import { resolveLocal } from "./resolvers/local";
-import { fetchUpstream, type UpstreamFailure } from "./resolvers/upstream";
+import {
+  fetchUpstream,
+  isRegisteredCode,
+  type UpstreamFailure,
+} from "./resolvers/upstream";
 import {
   isSupportedMethod,
   LOCAL_DRIVER_METHODS,
@@ -91,21 +96,56 @@ async function runStep(
   env: Env,
   signal: AbortSignal,
   options: Record<string, string> = {},
+  /** The representation a bare-document request asked for (D18); local only. */
+  accept?: string,
 ): Promise<Attempt> {
   try {
     if (step === "local") {
-      const r = await resolveLocal(did, env, signal, options);
-      const deactivated = r.didDocumentMetadata?.deactivated === true;
-      return (r.didDocument && !r.didResolutionMetadata.error) || deactivated
-        ? { step, result: r }
-        : {
-            step,
-            failure: {
-              error: r.didResolutionMetadata.error ?? "notFound",
-              metadata: r.didResolutionMetadata,
-              documentMetadata: r.didDocumentMetadata,
+      const r = await resolveLocal(
+        did,
+        env,
+        signal,
+        accept ? { ...options, accept } : options,
+      );
+      const error = r.didResolutionMetadata.error;
+      // A deactivated DID is an answer, not a failure (DID Resolution §4.4),
+      // whichever way the driver says so (D19).
+      if (
+        r.didDocumentMetadata?.deactivated === true ||
+        error === "deactivated"
+      ) {
+        return {
+          step,
+          result: {
+            ...r,
+            didDocumentMetadata: {
+              ...r.didDocumentMetadata,
+              deactivated: true,
             },
-          };
+          },
+        };
+      }
+      if (r.didDocument && !error) return { step, result: r };
+      // D17: only a registered code is a verdict about the DID. Anything else
+      // a driver reports — and a reply with neither a document nor an error —
+      // says nothing about the DID, so the chain moves on.
+      if (!error || (!isRegisteredCode(error) && !isTransport(error))) {
+        return {
+          step,
+          failure: {
+            error: "internalError",
+            metadata: {
+              ...r.didResolutionMetadata,
+              error: "internalError",
+              ...(error ? { driverCode: error } : {}),
+            },
+          },
+        };
+      }
+      return {
+        step,
+        failure: { error, metadata: r.didResolutionMetadata },
+      };
     }
     // godiddy / archon / goplausible are all DIF Universal Resolver GET
     // endpoints (Archon's cid Gatekeeper speaks the same result shape).
@@ -225,6 +265,8 @@ interface ResolveContext {
   env: Env;
   /** Validated resolution options, forwarded to every step (D20). */
   options: Record<string, string>;
+  /** The representation a bare-document request asked for (D18). */
+  accept?: string;
 }
 
 /** Ledger spellings for the `network` label when a driver reports one. */
@@ -286,30 +328,75 @@ function finalize(
       : { via: upstreamBase(attempt.step, ctx.env, ctx.method) }),
     ...(verification ? { verification } : {}),
   };
+  if (result.didDocumentMetadata?.deactivated === true) {
+    // D19 (DID Resolution §4.4): a deactivated DID has no document, and
+    // deactivation is not an error. No document, so no contentType either.
+    // Until w3c/did-resolution#397 settles this holds for a version-selected
+    // request too.
+    result.didDocument = null;
+    const meta = result.didResolutionMetadata as Record<string, unknown>;
+    delete meta.contentType;
+    delete meta.error;
+    delete meta.message;
+  }
   return result;
 }
 
-/** Aggregate a fully failed chain into one DIF error result. */
+const isCode = (failure: UpstreamFailure, code: string): boolean =>
+  normalizeCode(failure.error) === normalizeCode(code);
+
+/**
+ * Aggregate a fully failed chain into one error (Phase 1, D17). In order:
+ * 1. a verdict about the DID or its document other than notFound
+ *    (invalidDid, invalidDidDocument, invalidOptions, a method-specific code);
+ * 2. notFound — only when a step said so;
+ * 3. when no step could serve the request at all: featureNotSupported if
+ *    every step said so, otherwise the first other "not supported" code;
+ * 4. when every step that could serve it was throttled: rateLimited;
+ * 5. otherwise providersUnavailable. A network failure, a timeout or an
+ *    unexpected reply says nothing about the DID, so it is never notFound.
+ * Within each rule the chain order decides.
+ */
 function finalizeFailure(
   ctx: ResolveContext,
   verification?: VerificationMeta,
 ): ThisDidResolution {
   const failures = ctx.attempts.flatMap((a) => (a.failure ? [a.failure] : []));
-  // Prefer a semantic failure (notFound, deactivated, …); when the only
-  // non-transport answers are "method not supported", surface that instead of
-  // defaulting to notFound. When throttling is the WHOLE story (every attempt
-  // came back rate-limited), say so — "notFound" would falsely claim the DID
-  // does not exist when no provider was allowed to answer.
-  const meaningful =
-    failures.find((f) => !isTransport(f.error) && !isUnsupported(f.error)) ??
-    failures.find((f) => isUnsupported(f.error));
-  const allRateLimited =
-    failures.length > 0 && failures.every((f) => f.error === "rateLimited");
-  const fail = errorResult(
-    meaningful?.error ?? (allRateLimited ? "rateLimited" : "notFound"),
-  );
+  const answerable = failures.filter((f) => !isUnsupported(f.error));
+  const unsupported = failures.filter((f) => isUnsupported(f.error));
+  const chosen =
+    failures.find(
+      (f) =>
+        !isTransport(f.error) &&
+        !isUnsupported(f.error) &&
+        !isCode(f, "notFound"),
+    ) ??
+    failures.find((f) => isCode(f, "notFound")) ??
+    (failures.length > 0 && answerable.length === 0
+      ? unsupported.every((f) => isCode(f, "featureNotSupported"))
+        ? unsupported[0]
+        : unsupported.find((f) => !isCode(f, "featureNotSupported"))
+      : undefined);
+  const attemptsText = ctx.attempts
+    .map((a) => `${a.step} (${a.failure?.error ?? "unknown"})`)
+    .join(", ");
+  const fail = chosen
+    ? errorResult(chosen.error)
+    : answerable.length > 0 && answerable.every((f) => isCode(f, "rateLimited"))
+      ? errorResult(
+          "rateLimited",
+          `Every route was rate-limited: ${attemptsText}.`,
+        )
+      : errorResult(
+          "providersUnavailable",
+          `No route could answer: ${attemptsText}.`,
+        );
+  const chosenMeta = { ...(chosen?.metadata ?? {}) } as Record<string, unknown>;
+  // The failing step's own metadata is kept for diagnosis, but not a
+  // contentType: there is no document.
+  delete chosenMeta.contentType;
   fail.didResolutionMetadata = {
-    ...(meaningful?.metadata ?? {}),
+    ...chosenMeta,
     ...fail.didResolutionMetadata,
     network: networkFor(ctx.method),
     durationMs: Math.max(1, Date.now() - ctx.started),
@@ -327,7 +414,8 @@ function finalizeFailure(
     })),
     ...(verification ? { verification } : {}),
   };
-  fail.didDocumentMetadata = meaningful?.documentMetadata ?? {};
+  // DID Resolution §4: on failure, document metadata MUST be empty.
+  fail.didDocumentMetadata = {};
   return fail;
 }
 
@@ -427,7 +515,7 @@ async function resolveWithVerification(
   const provider = providerTag(verifyStep);
   const [local, upstream] = await Promise.all([
     withTimeout("local", (signal) =>
-      runStep("local", did, ctx.env, signal, ctx.options),
+      runStep("local", did, ctx.env, signal, ctx.options, ctx.accept),
     ),
     withTimeout(verifyStep, (signal) =>
       runStep(verifyStep, did, ctx.env, signal, ctx.options),
@@ -506,7 +594,7 @@ async function resolveWithVerification(
   for (const step of chain) {
     if (step === "local" || step === verifyStep) continue;
     const attempt = await withTimeout(step, (signal) =>
-      runStep(step, did, ctx.env, signal, ctx.options),
+      runStep(step, did, ctx.env, signal, ctx.options, ctx.accept),
     );
     ctx.attempts.push(attempt);
     if (attempt.result) return finalize(attempt, ctx);
@@ -520,12 +608,20 @@ export async function resolveDid(
   hooks?: ResolveHooks,
   /** The request's query parameters: the HTTP binding's resolution options (§9.1). */
   query: Record<string, readonly string[]> = {},
+  /**
+   * The `accept` resolution option: the representation a bare-document
+   * request asked for (D18). Handed to ThisDID's drivers; the caller checks
+   * the returned contentType.
+   */
+  accept?: string,
 ): Promise<ThisDidResolution> {
   // Upstream providers run their own token-in-URL RPC endpoints; their
   // metadata and documents pass through finalize()/finalizeFailure() verbatim,
   // so the whole result is scrubbed at this single exit before it can reach
   // API responses, MCP, or analytics.
-  return scrubAlchemyDeep(await resolveDidInner(did, env, hooks, query));
+  return scrubAlchemyDeep(
+    await resolveDidInner(did, env, hooks, query, accept),
+  );
 }
 
 async function resolveDidInner(
@@ -533,12 +629,18 @@ async function resolveDidInner(
   env: Env,
   hooks: ResolveHooks | undefined,
   query: Record<string, readonly string[]>,
+  accept: string | undefined,
 ): Promise<ThisDidResolution> {
   const trimmed = (did || "").trim();
-  // DID Core §3.1/§3.2 syntax first: did-resolver's parser is looser about the
-  // path, query and fragment than the specification.
-  const parsed = isDidOrDidUrl(trimmed) ? parse(trimmed) : null;
-  if (!parsed) return errorResult("invalidDid");
+  // DID Resolution §4.4 step 1: the input must match DID Core's `did` rule. A
+  // DID URL — a path, a query or a fragment — is not a DID (D15).
+  const parsed = isDid(trimmed) ? parse(trimmed) : null;
+  if (!parsed) {
+    return errorResult(
+      "invalidDid",
+      isDidOrDidUrl(trimmed) ? DID_URL_NOT_A_DID : undefined,
+    );
+  }
 
   const method = parsed.method;
   if (!isSupportedMethod(method)) return errorResult("unsupportedDidMethod");
@@ -586,6 +688,7 @@ async function resolveDidInner(
     method,
     chainLabel,
     options,
+    accept,
     started: Date.now(),
     attempts: [],
     env,
@@ -620,7 +723,7 @@ async function resolveDidInner(
 
   for (const step of chain) {
     const attempt = await withTimeout(step, (signal) =>
-      runStep(step, trimmed, env, signal, ctx.options),
+      runStep(step, trimmed, env, signal, ctx.options, ctx.accept),
     );
     ctx.attempts.push(attempt);
     if (attempt.result) {
