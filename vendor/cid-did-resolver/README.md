@@ -55,11 +55,20 @@ the DID plus the owners and transferees its operations name, within a
 Worker's subrequest budget) and finishes within `deadlineMs` (default 7000 ms,
 below the ThisDID gateway's 8 s step timeout); every Gatekeeper request is
 also bounded by `timeoutMs` (default 6000 ms) and each history by `maxEvents`
-(default 1024). Exceeding `maxDids` or `deadlineMs` fails closed with the
-registered DID Resolution error `internalError`. An owner's history is
-verified once per resolution and its states reused by every asset operation
-it authorizes, so the cost grows with the sum of the histories, not their
-product.
+(default 1024). Exceeding `maxDids`, `deadlineMs` or `maxEvents` fails closed
+with the registered DID Resolution error `internalError`: these bounds are the
+driver's (the did:cid specification sets no limit on a history's length), not
+a verdict about the DID. An owner's history is verified once per resolution
+and its states reused by every asset operation it authorizes, so the cost
+grows with the sum of the histories, not their product.
+
+### Errors
+
+`notFound` comes only from the Gatekeeper's own answer: an export of `[[]]`,
+the empty history it returns for a DID it does not know. An export that is not
+JSON, or not one event list for the requested DID, is `internalError`, never
+an empty history; an HTTP error or an oversized export is `networkError`. A
+history that does not verify is `invalidDidDocument`.
 
 Runs anywhere `fetch`, `TextEncoder`, and `atob` exist — including Cloudflare
 Workers. Dependencies are pure JS: `@noble/curves`, `@noble/hashes`,
@@ -89,6 +98,6 @@ Worker uses, so one `.dev.vars` file drives both:
 | --- | --- |
 | `CID_GATEKEEPER_URL` | Archon Gatekeeper base URL (`gatekeeperUrl`; default: the public deployment) |
 | `CID_TIMEOUT_MS` | per-request bound in ms (`timeoutMs`) |
-| `CID_MAX_EVENTS` | bound on the operation chain length (`maxEvents`) |
+| `CID_MAX_EVENTS` | bound on the operation chain length (`maxEvents`, default 1024) |
 | `CID_DEADLINE_MS` | bound on one whole resolution in ms (`deadlineMs`, default 7000) |
 | `CID_MAX_DIDS` | bound on distinct DID histories one resolution fetches (`maxDids`, default 32) |

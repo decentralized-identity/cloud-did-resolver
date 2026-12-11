@@ -12,6 +12,7 @@ import {
   DidError,
   LOCATION_PREFIX,
   LOCATION_PREFIX_ESCAPED,
+  REPOSITORY_NOT_FOUND,
   type DidInfo,
   type DocRecord,
   type OydOptions,
@@ -123,7 +124,18 @@ export async function read(
     logLocation,
     options,
   );
-  if (rawLogArray === null) return [null, logMessage];
+  // The document was found, so a 404 for its log is no answer that the DID
+  // does not exist: report it as a missing log, which the resolver reads as
+  // an internalError rather than notFound (the reference passes the
+  // repository's text through either way).
+  if (rawLogArray === null) {
+    return [
+      null,
+      logMessage === REPOSITORY_NOT_FOUND
+        ? "the DID document's log is not in the repository (HTTP 404)"
+        : logMessage,
+    ];
+  }
   // repeat guard (author's succession ruling): collapse protocol-identical entries (the
   // canonical five-field log-entry hash) before any counting or graph work,
   // so a duplicate-laden log from an uncontrolled source cannot deny

@@ -22,10 +22,19 @@
  * validation (see isValidEventEntry).
  *
  * Event history is BOUNDED AND FAIL-CLOSED: a topic with more messages than
- * `maxMessages` refuses to resolve (`resourceLimitExceeded`) rather than
- * composing from partial history — silent truncation would drop later
+ * `maxMessages` refuses to resolve (`internalError`, naming the limit) rather
+ * than composing from partial history — silent truncation would drop later
  * rotations/revocations/deletions, and on a publicly writable topic an
  * attacker could flood early positions to push signed events past any cap.
+ * The limit is this driver's, not a verdict about the DID, so the error is
+ * not `notFound` or any other answer.
+ *
+ * `notFound` comes only from the mirror node's own answer: a well-formed
+ * topic-messages reply whose history holds no validly signed DIDOwner event.
+ * For an unknown topic the mirror node answers HTTP 200 with an empty
+ * `messages` list (checked live on testnet and mainnet, 2026-12-11), which
+ * ends there. An HTTP error (404 included), a reply that is not JSON, or one
+ * without the `messages` list is `internalError` or `networkError`.
  */
 import type {
   DIDDocument,
@@ -277,10 +286,11 @@ export function getResolver(options?: HederaResolverOptions): ResolverRegistry {
     const messages: { message: string }[] = [];
     let path = `/api/v1/topics/${topicId}/messages?limit=${PAGE_LIMIT}&order=asc`;
     const pageCap = Math.ceil(maxMessages / PAGE_LIMIT) + 2;
+    // The limit is the driver's own: no answer about the DID.
     const truncated = (): ResolutionError =>
       new ResolutionError(
-        "resourceLimitExceeded",
-        `topic has more than ${maxMessages} messages; refusing to resolve from partial history`,
+        "internalError",
+        `topic has more than ${maxMessages} messages (this driver's limit); refusing to resolve from partial history`,
       );
     for (let page = 0; ; page++) {
       if (page >= pageCap) throw truncated();
@@ -288,8 +298,17 @@ export function getResolver(options?: HederaResolverOptions): ResolverRegistry {
         headers: { accept: "application/json" },
         signal: AbortSignal.timeout(timeoutMs),
       });
+      // Not even a 404 is an answer about the DID: for an unknown topic the
+      // mirror node answers 200 with an empty `messages` list (live,
+      // 2026-12-11). A 404 here is what a wrong mirror URL or path gets
+      // (the mirror node's generic `{"_status":{"messages":[{"message":
+      // "Not found"}]}}`), on the first page or a later one, or an
+      // intermediary's.
       if (response.status === 404) {
-        throw new ResolutionError("notFound", "HCS topic does not exist");
+        throw new ResolutionError(
+          "internalError",
+          `mirror node HTTP 404 on page ${page + 1} of the topic messages (an unknown topic is not a 404)`,
+        );
       }
       if (!response.ok) {
         throw new ResolutionError(
@@ -304,13 +323,42 @@ export function getResolver(options?: HederaResolverOptions): ResolverRegistry {
           "response exceeds size bound",
         );
       }
-      const body = JSON.parse(text) as {
-        messages?: { message: string }[];
-        links?: { next?: string | null };
+      let body: {
+        messages?: unknown;
+        links?: { next?: string | null } | null;
       };
-      messages.push(...(body.messages ?? []));
+      try {
+        body = JSON.parse(text) as typeof body;
+      } catch {
+        throw new ResolutionError(
+          "internalError",
+          "mirror node reply is not JSON",
+        );
+      }
+      // A reply without the messages list (or the paging links) is not the
+      // topic's history: reading it as an empty one would say notFound.
+      if (
+        !body ||
+        typeof body !== "object" ||
+        !Array.isArray(body.messages) ||
+        !body.messages.every(
+          (item) =>
+            item !== null &&
+            typeof item === "object" &&
+            typeof (item as { message?: unknown }).message === "string",
+        ) ||
+        typeof body.links !== "object" ||
+        body.links === null ||
+        (body.links.next != null && typeof body.links.next !== "string")
+      ) {
+        throw new ResolutionError(
+          "internalError",
+          "mirror node reply is not a topic messages page",
+        );
+      }
+      messages.push(...(body.messages as { message: string }[]));
       if (messages.length > maxMessages) throw truncated();
-      const next = body.links?.next;
+      const next = body.links.next;
       if (!next) break;
       if (messages.length >= maxMessages) throw truncated();
       path = next;

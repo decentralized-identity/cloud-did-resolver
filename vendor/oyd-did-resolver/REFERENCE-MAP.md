@@ -171,8 +171,14 @@ true` (spec §3.2.3 `#deactivation`), which is what a universal-resolver
    `invalidDidDocument` (the DID's own data fails verification — bad
    signatures, broken commitments, malformed records),
    `internalError` (transport: timeout, oversized or invalid response) and
-   `notFound` (a genuinely absent DID) distinctly. The uncaught-exception
-   guard also preserves the exception message instead of discarding it.
+   `notFound` (a genuinely absent DID) distinctly. `notFound` is reported
+   only for the repository's HTTP 404 for the DID's own document (`/doc`):
+   `read` reports a 404 for the log of a found document as a missing log,
+   and a 404 for a version record during the walk is a retrieval failure,
+   so both are `internalError`. A failure `errorCodeFor` does not recognize
+   is `internalError`, never `notFound`. The uncaught-exception guard reports
+   `internalError` with the exception message, instead of discarding the
+   message or classifying it by its text.
 
 ## Security hardening (stricter than the reference, never more permissive)
 

@@ -174,4 +174,122 @@ describe("did:near resolver", () => {
     );
     expect(result.didResolutionMetadata.error).toBe("notConfigured");
   });
+
+  describe("says notFound only on NEAR's own answer (D17)", () => {
+    const resolveWith = async (did: string, payload: unknown) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => rpcResponse(payload)),
+      );
+      return resolverFor()(did, null as never, null as never, {});
+    };
+    const REGISTRY_DID = `did:near:testnet:${"3".repeat(44)}`;
+
+    it("keeps notFound for nearcore's UNKNOWN_ACCOUNT error as nearcore sends it", async () => {
+      const result = await resolveWith("did:near:nobody.near", {
+        error: {
+          name: "HANDLER_ERROR",
+          cause: {
+            name: "UNKNOWN_ACCOUNT",
+            info: {
+              requested_account_id: "nobody.near",
+              block_height: 1,
+              block_hash: "11111111111111111111111111111111",
+            },
+          },
+          code: -32000,
+          message: "Server error",
+          data: "account nobody.near does not exist while viewing",
+        },
+      });
+      expect(result.didResolutionMetadata.error).toBe("notFound");
+    });
+
+    it("keeps notFound for an account without full-access ed25519 keys", async () => {
+      const result = await resolveWith("did:near:alice.near", {
+        result: {
+          keys: [
+            {
+              public_key: "ed25519:LimitedKey",
+              access_key: { permission: { FunctionCall: {} } },
+            },
+          ],
+          block_height: 1,
+        },
+      });
+      expect(result.didResolutionMetadata.error).toBe("notFound");
+    });
+
+    it("reports a reply without result.keys as internalError, not notFound", async () => {
+      for (const payload of [
+        { result: { block_height: 1 } },
+        { result: null },
+        {},
+      ]) {
+        const result = await resolveWith("did:near:alice.near", payload);
+        expect(result.didResolutionMetadata.error).toBe("internalError");
+        expect(result.didResolutionMetadata.message).toBe(
+          "NEAR RPC reply has no access key list",
+        );
+      }
+    });
+
+    it("reports an error that only says 'does not exist' in its text as internalError", async () => {
+      // no structured cause: the text alone is not NEAR's verdict
+      const unstructured = await resolveWith("did:near:alice.near", {
+        error: {
+          code: -32000,
+          message: "Server error",
+          data: "account alice.near does not exist while viewing",
+        },
+      });
+      expect(unstructured.didResolutionMetadata.error).toBe("internalError");
+      // a structured cause that is not about the account
+      const unknownBlock = await resolveWith("did:near:alice.near", {
+        error: {
+          name: "HANDLER_ERROR",
+          cause: { name: "UNKNOWN_BLOCK", info: {} },
+          code: -32000,
+          message: "Server error",
+          data: "DB Not Found Error: block does not exist",
+        },
+      });
+      expect(unknownBlock.didResolutionMetadata.error).toBe("internalError");
+    });
+
+    it("reports UNKNOWN_ACCOUNT and NO_CONTRACT_CODE from the registry contract as internalError", async () => {
+      // they name the registry contract's account, not the DID
+      for (const cause of ["UNKNOWN_ACCOUNT", "NO_CONTRACT_CODE"]) {
+        const result = await resolveWith(REGISTRY_DID, {
+          error: {
+            name: "HANDLER_ERROR",
+            cause: { name: cause, info: {} },
+            code: -32000,
+            message: "Server error",
+            data: "registry.testnet does not exist while viewing",
+          },
+        });
+        expect(result.didResolutionMetadata.error).toBe("internalError");
+      }
+    });
+
+    it("reports a registry reply without the call result as internalError", async () => {
+      // nearcore's legacy shape for a failed view call: an error inside result
+      const result = await resolveWith(REGISTRY_DID, {
+        result: { error: "wasm execution failed", logs: [], block_height: 1 },
+      });
+      expect(result.didResolutionMetadata.error).toBe("internalError");
+    });
+
+    it("keeps notFound for a DID the registry contract does not know", async () => {
+      const result = await resolveWith(REGISTRY_DID, {
+        result: {
+          result: Array.from(new TextEncoder().encode("null")),
+          logs: [],
+          block_height: 1,
+        },
+      });
+      expect(result.didResolutionMetadata.error).toBe("notFound");
+    });
+  });
 });

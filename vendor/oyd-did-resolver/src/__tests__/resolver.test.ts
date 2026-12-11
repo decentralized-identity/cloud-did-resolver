@@ -195,6 +195,51 @@ describe("did:oyd resolution", () => {
     expect(result.didResolutionMetadata.error).toBe("notFound");
   });
 
+  it("keeps notFound for a repository miss on the DID's document only", async () => {
+    // the repository's 404 for /doc is its answer that the DID does not
+    // exist; the log and version records are never fetched
+    const fetchMock = vi.fn(async () =>
+      Response.json({ error: "not found" }, { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolver().resolve(CANARY_DID);
+    expect(result.didResolutionMetadata.error).toBe("notFound");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/doc/");
+  });
+
+  it("reports a 404 for the log of a found document as internalError, not notFound", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/log/")
+          ? Response.json({ error: "not found" }, { status: 404 })
+          : canaryFetch(input),
+      ),
+    );
+    const result = await resolver().resolve(CANARY_DID);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toBe(
+      "the DID document's log is not in the repository (HTTP 404)",
+    );
+  });
+
+  it("reports a 404 for a version record during the walk as internalError, not notFound", async () => {
+    // the document and its log were found: a missing /doc_raw record is a
+    // retrieval failure, not an answer that the DID does not exist
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/doc_raw/")
+          ? Response.json({ error: "not found" }, { status: 404 })
+          : canaryFetch(input),
+      ),
+    );
+    const result = await resolver().resolve(CANARY_DID);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didDocument).toBeNull();
+  });
+
   it("reports unsupported digests as representationNotSupported", async () => {
     // blake2b-16 identifier prefix (0x02 0x10) — recognized, not ported;
     // the walk reaches the version-hash commitment check, which needs the

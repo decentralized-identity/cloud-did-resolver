@@ -170,8 +170,11 @@ historical purposes are accepted without relationship membership
    error" (resolution.md L91). The reference conformant surfaces report a
    chain that does not verify as `notFound` (Rust `resolver.rs` L83-110); the
    driver keeps `invalidDidDocument` (unchanged), `notFound` for an empty
-   export, `invalidDid` for syntax, `networkError` for transport, and the
-   registered `internalError` for an exceeded resolution budget.
+   export (`[[]]`, archon.technology's export of an unknown DID),
+   `invalidDid` for syntax, `networkError` for transport, and the registered
+   `internalError` for an exceeded resolution budget, an exceeded `maxEvents`
+   and an export that is not JSON or not one event list for the DID (a
+   failure is never an answer about the DID).
 6. **Owner that migrated off-chain.** protocol-rules.md L41 applies chain
    position to "a controller whose confirmed prefix is chain-anchored". GK
    `isAnchored` (L720-728) also requires the owner's registry at the cutoff to
@@ -188,8 +191,10 @@ Per resolution: at most `maxDids` distinct DID histories fetched (default 32,
 request's own `timeoutMs` (default 6000 ms) and is checked before every
 request and every operation verified. Exceeding either fails closed with the
 registered DID Resolution error `internalError`. Per history: response ≤ 2 MiB,
-events ≤ `maxEvents` (1024), DID suffix ≤ 128 characters; controller recursion
-depth ≤ 3. An owner whose genesis is not an agent is refused from its genesis
+events ≤ `maxEvents` (1024; exceeding it is also `internalError`, since the
+specification sets no limit on a history's length: its only size limit is
+65,536 UTF-16 code units per operation, protocol-rules.md L17), DID suffix ≤
+128 characters; controller recursion depth ≤ 3. An owner whose genesis is not an agent is refused from its genesis
 alone (it can never be a self-controlled agent, GK L606), so asset graphs are
 never walked recursively. Each DID's verified states are built once per
 resolution and shared by every lookup (`stateAt`), so an asset of N operations

@@ -46,7 +46,11 @@ export interface CidResolverOptions {
     gatekeeperUrl?: string;
     /** Per-request wall-clock bound. Default 6000 ms. */
     timeoutMs?: number;
-    /** Upper bound on events accepted per DID chain. Default 1024. */
+    /**
+     * Upper bound on events accepted per DID chain. Default 1024. The bound is
+     * this driver's, not the specification's: exceeding it fails with
+     * `internalError`.
+     */
     maxEvents?: number;
     /**
      * Wall-clock bound for one whole resolution, every Gatekeeper request and

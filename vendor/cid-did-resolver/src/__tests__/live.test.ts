@@ -107,6 +107,22 @@ describe("live archon.technology chains (Archon v0.13+ wallets)", () => {
     expect(result.didResolutionMetadata.error).toBe("invalidDidDocument");
   });
 
+  it("reports a malformed export of the owner's history as internalError, not a refusal", async () => {
+    // the owner's [[]] (above) is the Gatekeeper's answer; `{}` is not one
+    const chains = allLive();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const { dids } = JSON.parse(String(init?.body)) as { dids: string[] };
+        return dids[0] === OWNER
+          ? Response.json({})
+          : Response.json(dids.map((d) => chains[d] ?? []));
+      }),
+    );
+    const result = await resolve(ASSET);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+  });
+
   it("refuses a chain receipt with incomplete registration metadata", async () => {
     const chain = events(r7rExport);
     delete (chain[3].registration as Op).txid;

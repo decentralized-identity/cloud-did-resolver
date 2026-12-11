@@ -1,4 +1,4 @@
-import { decodeEd25519PublicKey, DidError, ed25519KeyFramedHex, getDigest, getEncoding, getLocation, isPubKeyIdentifier, stripLocation, } from "./basic.js";
+import { decodeEd25519PublicKey, DidError, ed25519KeyFramedHex, getDigest, getEncoding, getLocation, isPubKeyIdentifier, REPOSITORY_NOT_FOUND, stripLocation, } from "./basic.js";
 import { MAX_ROTATION_DEPTH } from "./security.js";
 import { Op, REVOKED_ERROR_CODE } from "./log.js";
 import { read } from "./read.js";
@@ -49,7 +49,9 @@ const TRANSPORT_MARKERS = [
 /** DIF error taxonomy (REFERENCE-MAP §8) — the reference HTTP API can only
  *  distinguish 404/410/500; the DIF interface has codes for what actually
  *  happened, so verification failures, transport failures and absent DIDs
- *  are reported distinctly. */
+ *  are reported distinctly. Anything not recognized is an `internalError`,
+ *  never `notFound`: only the repository's 404 for the DID's document says
+ *  the DID does not exist, and the caller checks for it explicitly. */
 function errorCodeFor(message) {
     if (UNSUPPORTED_MARKERS.some((marker) => message.includes(marker))) {
         return "representationNotSupported";
@@ -60,7 +62,8 @@ function errorCodeFor(message) {
     if (TRANSPORT_MARKERS.some((marker) => message.includes(marker))) {
         return "internalError";
     }
-    return "notFound";
+    // an unrecognized failure is no answer about the DID
+    return "internalError";
 }
 const keyHex = (key) => {
     const raw = decodeEd25519PublicKey(key);
@@ -132,8 +135,13 @@ export async function resolutionResult(did, config = {}, resolveRotationTarget) 
     catch (error) {
         // ⇔ `(Oydid.read(did, options) rescue [nil, ""])` — with the exception
         // message preserved for diagnostics rather than discarded (the shape
-        // validation in basic.ts makes this a genuine last resort)
-        [result, readMessage] = [null, error instanceof Error ? error.message : ""];
+        // validation in basic.ts makes this a genuine last resort). An
+        // unexpected exception says nothing about the DID: internalError,
+        // never classified by its text and never notFound.
+        return errorResult("internalError", "unexpected failure reading the DID" +
+            (error instanceof Error && error.message !== ""
+                ? ": " + error.message
+                : ""));
     }
     // A revoked DID is reported two ways: as error 410 when this process
     // resolved the log itself, and as the message "revoked" when the hosting
@@ -150,7 +158,12 @@ export async function resolutionResult(did, config = {}, resolveRotationTarget) 
         };
     }
     if (result === null) {
-        return errorResult(errorCodeFor(readMessage), readMessage !== "" ? readMessage : undefined);
+        // `read` passes the repository's 404 through only for the DID's own
+        // document (a 404 for its log is reported as a missing log): the one
+        // answer that says the DID does not exist
+        return errorResult(readMessage === REPOSITORY_NOT_FOUND
+            ? "notFound"
+            : errorCodeFor(readMessage), readMessage !== "" ? readMessage : undefined);
     }
     if (result.error !== DidError.NONE) {
         return errorResult(result.error === DidError.NOT_FOUND

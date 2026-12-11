@@ -4,7 +4,7 @@
  * (#read). Same walk: retrieve the DID document, retrieve and DAG-order the
  * provenance log, then dag_update to the current version.
  */
-import { retrieveDocument, retrieveDocumentRaw, retrieveLog, DEFAULT_LOCATION, DidError, LOCATION_PREFIX, LOCATION_PREFIX_ESCAPED, } from "./basic.js";
+import { retrieveDocument, retrieveDocumentRaw, retrieveLog, DEFAULT_LOCATION, DidError, LOCATION_PREFIX, LOCATION_PREFIX_ESCAPED, REPOSITORY_NOT_FOUND, } from "./basic.js";
 import { dagDid, dag2array, dag2arrayTerminate, dagUpdate, dedupeLogEntries, } from "./log.js";
 /** ⇔ read (oydid.rb:65) · spec §3.2 #read */
 export async function read(did, options) {
@@ -99,8 +99,18 @@ export async function read(did, options) {
     // NOT the DID hash: for a pubkey-form identifier (`z6M…`) the DID hash has
     // no `/log` entry, and only the log-hash endpoint carries the chain.
     const [rawLogArray, logMessage] = await retrieveLog(logHash, logLocation, options);
-    if (rawLogArray === null)
-        return [null, logMessage];
+    // The document was found, so a 404 for its log is no answer that the DID
+    // does not exist: report it as a missing log, which the resolver reads as
+    // an internalError rather than notFound (the reference passes the
+    // repository's text through either way).
+    if (rawLogArray === null) {
+        return [
+            null,
+            logMessage === REPOSITORY_NOT_FOUND
+                ? "the DID document's log is not in the repository (HTTP 404)"
+                : logMessage,
+        ];
+    }
     // repeat guard (author's succession ruling): collapse protocol-identical entries (the
     // canonical five-field log-entry hash) before any counting or graph work,
     // so a duplicate-laden log from an uncontrolled source cannot deny

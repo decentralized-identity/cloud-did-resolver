@@ -267,6 +267,34 @@ describe("rotation target validation (findings 5/10)", () => {
     expect(result.didDocumentMetadata.deactivated).toBe(true);
   });
 
+  it("reports an exception thrown while reading the DID as internalError, not notFound", async () => {
+    // the host's rotation driver throws inside the walk: an unexpected
+    // failure, whatever its text, is no answer about the DID
+    const revoked = await mintRevoked({ alsoKnownAs: "did:cheqd:rotated123" });
+    vi.stubGlobal("fetch", vi.fn(revoked.fetch));
+    const host = hostResolver(async () => {
+      throw new Error("rotation driver crashed");
+    });
+    const result = await host.resolve(revoked.did);
+    expect(result.didDocument).toBeNull();
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toBe(
+      "unexpected failure reading the DID: rotation driver crashed",
+    );
+  });
+
+  it("does not let an exception's text choose the error code", async () => {
+    // "malformed" is an INVALID_MARKERS substring: an exception carrying it
+    // stays internalError, never invalidDidDocument
+    const revoked = await mintRevoked({ alsoKnownAs: "did:cheqd:rotated123" });
+    vi.stubGlobal("fetch", vi.fn(revoked.fetch));
+    const host = hostResolver(async () => {
+      throw new Error("malformed state");
+    });
+    const result = await host.resolve(revoked.did);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+  });
+
   it("follows a rotation target whose id matches (control)", async () => {
     const revoked = await mintRevoked({ alsoKnownAs: "did:cheqd:rotated123" });
     vi.stubGlobal("fetch", vi.fn(revoked.fetch));

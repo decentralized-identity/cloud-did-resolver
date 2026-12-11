@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getResolver } from "../resolver.js";
 import { ARCHON_NODE_DID, FIXTURE } from "./fixture.js";
 import {
+  GATEKEEPER,
   agentDocument,
   clone,
   hyperswarm,
@@ -244,6 +246,65 @@ describe("did:cid resolution-only gatekeeper — transport and input", () => {
     stubExport({});
     const result = await resolve(ARCHON_NODE_DID);
     expect(result.didResolutionMetadata.error).toBe("notFound");
+  });
+
+  it("keeps notFound for [[]], the Gatekeeper's export of a DID it does not know", async () => {
+    // archon.technology's reply for an unknown DID, observed 2026-12-11
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([[]])),
+    );
+    const result = await resolve(ARCHON_NODE_DID);
+    expect(result.didResolutionMetadata.error).toBe("notFound");
+  });
+
+  it("reports an export that is not one event list for the DID as internalError, not notFound", async () => {
+    for (const body of [
+      {},
+      { error: "unavailable" },
+      [],
+      [{}],
+      [null],
+      [[], []],
+      null,
+      "[[]]",
+    ]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(body)),
+      );
+      const result = await resolve(ARCHON_NODE_DID);
+      expect(result.didResolutionMetadata.error).toBe("internalError");
+      expect(result.didResolutionMetadata.message).toBe(
+        "gatekeeper export is not one event list for the DID",
+      );
+    }
+  });
+
+  it("reports an export that is not JSON as internalError", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>maintenance</html>")),
+    );
+    const result = await resolve(ARCHON_NODE_DID);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toBe(
+      "gatekeeper export is not JSON",
+    );
+  });
+
+  it("reports a history over maxEvents as internalError naming the bound, not invalidDidDocument", async () => {
+    // the bound is the driver's: the did:cid specification sets none
+    stubExport({ [ARCHON_NODE_DID]: liveEvents() }); // 18 events
+    const result = await getResolver({
+      gatekeeperUrl: GATEKEEPER,
+      maxEvents: 17,
+    }).cid(ARCHON_NODE_DID, null as never, null as never, {});
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toBe(
+      "event chain exceeds this driver's bound of 17 events",
+    );
+    expect(result.didDocument).toBeNull();
   });
 
   it("maps gatekeeper transport failures to networkError", async () => {

@@ -36,7 +36,7 @@ Environment:
                        deployment)
   CID_TIMEOUT_MS       integer — per-request bound in ms (default 6000)
   CID_MAX_EVENTS       integer — bound on the operation chain length
-                       (default 1024)
+                       (default 1024); exceeding it is an internalError
   CID_DEADLINE_MS      integer — bound on one whole resolution in ms
                        (default 7000); exceeding it is an internalError
   CID_MAX_DIDS         integer — bound on distinct DID histories one

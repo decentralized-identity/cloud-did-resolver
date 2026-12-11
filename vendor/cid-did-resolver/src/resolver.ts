@@ -75,7 +75,11 @@ export interface CidResolverOptions {
   gatekeeperUrl?: string;
   /** Per-request wall-clock bound. Default 6000 ms. */
   timeoutMs?: number;
-  /** Upper bound on events accepted per DID chain. Default 1024. */
+  /**
+   * Upper bound on events accepted per DID chain. Default 1024. The bound is
+   * this driver's, not the specification's: exceeding it fails with
+   * `internalError`.
+   */
   maxEvents?: number;
   /**
    * Wall-clock bound for one whole resolution, every Gatekeeper request and
@@ -274,11 +278,32 @@ export function getResolver(options?: CidResolverOptions): ResolverRegistry {
     if (text === null) {
       throw new ChainError("networkError", "response exceeds size bound");
     }
-    const body = JSON.parse(text) as unknown;
-    const events = Array.isArray(body) ? (body[0] as unknown) : null;
-    if (!Array.isArray(events) || events.length === 0) return null;
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new ChainError("internalError", "gatekeeper export is not JSON");
+    }
+    // The export is one accepted history per requested DID: `[[event, …]]`,
+    // and `[[]]` for a DID the Gatekeeper does not know (archon.technology's
+    // answer on 2026-12-11). Only that empty list says the DID has no
+    // history; any other reply is not an answer about the DID, and reading
+    // it as an empty history would say notFound.
+    if (!Array.isArray(body) || body.length !== 1 || !Array.isArray(body[0])) {
+      throw new ChainError(
+        "internalError",
+        "gatekeeper export is not one event list for the DID",
+      );
+    }
+    const events = body[0] as unknown[];
+    if (events.length === 0) return null;
+    // The bound is this driver's (the did:cid specification sets no limit on
+    // a history's length), so exceeding it is no verdict about the DID.
     if (events.length > maxEvents) {
-      throw new ChainError("invalidDidDocument", "event chain exceeds bound");
+      throw new ChainError(
+        "internalError",
+        `event chain exceeds this driver's bound of ${maxEvents} events`,
+      );
     }
     return events as GatekeeperEvent[];
   }

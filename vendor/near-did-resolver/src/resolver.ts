@@ -124,6 +124,17 @@ interface RpcEnvelope {
 /** Raised for RPC outcomes that positively mean "this DID does not exist". */
 class NotFoundError extends Error {}
 
+/** A NEAR JSON-RPC error reply. `causeName` is NEAR's structured cause
+ *  (`error.cause.name`, e.g. `UNKNOWN_ACCOUNT`), empty when it has none. */
+class NearRpcError extends Error {
+  constructor(
+    message: string,
+    readonly causeName: string,
+  ) {
+    super(message);
+  }
+}
+
 async function rpcQuery(
   rpcUrl: string,
   params: Record<string, unknown>,
@@ -154,14 +165,9 @@ async function rpcQuery(
       typeof envelope.error.data === "string"
         ? envelope.error.data
         : (envelope.error.message ?? "");
-    if (
-      name === "UNKNOWN_ACCOUNT" ||
-      name === "NO_CONTRACT_CODE" ||
-      /does not exist/i.test(detail)
-    ) {
-      throw new NotFoundError(detail || name);
-    }
-    throw new Error(detail || name || "NEAR RPC error");
+    // What the error means for the DID depends on the query: the caller
+    // decides from the structured cause, never from the error's text.
+    throw new NearRpcError(detail || name || "NEAR RPC error", name);
   }
   return envelope.result;
 }
@@ -172,16 +178,32 @@ async function accountKeys(
   network: NearNetworkConfig,
   timeoutMs: number,
 ): Promise<string[]> {
-  const result = (await rpcQuery(
-    network.rpcUrl,
-    {
-      request_type: "view_access_key_list",
-      finality: "final",
-      account_id: accountId,
-    },
-    timeoutMs,
-  )) as { keys?: AccessKeyEntry[] };
-  const keys = (result?.keys ?? [])
+  let result: { keys?: unknown } | undefined;
+  try {
+    result = (await rpcQuery(
+      network.rpcUrl,
+      {
+        request_type: "view_access_key_list",
+        finality: "final",
+        account_id: accountId,
+      },
+      timeoutMs,
+    )) as { keys?: unknown } | undefined;
+  } catch (error) {
+    // NEAR's structured answer for this query: the account does not exist.
+    if (
+      error instanceof NearRpcError &&
+      error.causeName === "UNKNOWN_ACCOUNT"
+    ) {
+      throw new NotFoundError(error.message);
+    }
+    throw error;
+  }
+  // A reply without the key list is not an answer about the account.
+  if (!Array.isArray(result?.keys)) {
+    throw new Error("NEAR RPC reply has no access key list");
+  }
+  const keys = (result.keys as AccessKeyEntry[])
     .filter((entry) => entry.access_key?.permission === "FullAccess")
     .map((entry) => entry.public_key ?? "")
     .filter((key) => key.startsWith("ed25519:"))
@@ -199,6 +221,9 @@ async function registryOwner(
   const args = base64.encode(
     new TextEncoder().encode(JSON.stringify({ identity: did })),
   );
+  // Every RPC error here is about the registry contract (an UNKNOWN_ACCOUNT
+  // or NO_CONTRACT_CODE names the contract's account, not the DID): none is
+  // an answer about the DID, so each stays an internalError.
   const result = (await rpcQuery(
     network.rpcUrl,
     {
@@ -209,8 +234,11 @@ async function registryOwner(
       args_base64: args,
     },
     timeoutMs,
-  )) as { result?: number[] };
-  const bytes = Uint8Array.from(result?.result ?? []);
+  )) as { result?: unknown } | undefined;
+  if (!Array.isArray(result?.result)) {
+    throw new Error("NEAR RPC reply has no call result");
+  }
+  const bytes = Uint8Array.from(result.result as number[]);
   let owner: unknown;
   try {
     owner = JSON.parse(new TextDecoder().decode(bytes));

@@ -26,14 +26,16 @@ names, is ignored). Duplicates resolve deterministically last-write-wins.
 ## Bounded event history — fail-closed
 
 The event read is bounded (`maxMessages`, default 1000) and **fail-closed**: a topic whose
-history exceeds the bound refuses to resolve (`resourceLimitExceeded`) rather than composing
-from partial history. Silent truncation would drop later rotations, revocations, or the
-deactivation event — and because the topic is publicly writable, an attacker without the root
-key could flood early positions with garbage to push validly signed events past any cap. The
-flooding still costs the attacker per-message HCS fees and can never yield a *stale* document,
-only a refusal (the mother Worker then falls through to its upstream chain). If Hedera exposes
-an indexed, DID-filtered mirror query in the future, that is the preferred upgrade path;
-authenticated state checkpoints are the fallback design if unbounded histories become common.
+history exceeds the bound refuses to resolve (`internalError`, with the limit in its message)
+rather than composing from partial history. The limit is this driver's, not a verdict about the
+DID, so it never comes out as `notFound` or another answer. Silent truncation would drop later
+rotations, revocations, or the deactivation event — and because the topic is publicly writable,
+an attacker without the root key could flood early positions with garbage to push validly
+signed events past any cap. The flooding still costs the attacker per-message HCS fees and can
+never yield a *stale* document, only a refusal (the mother Worker then falls through to its
+upstream chain). If Hedera exposes an indexed, DID-filtered mirror query in the future, that is
+the preferred upgrade path; authenticated state checkpoints are the fallback design if unbounded
+histories become common.
 
 ## Configuration
 
@@ -41,6 +43,16 @@ Keyless by default: public mirrors for `mainnet`, `testnet`, `previewnet` are bu
 `getResolver({ mirrorUrls, timeoutMs, maxMessages })` overrides per network (the ThisDID worker
 exposes optional `HEDERA_MIRROR_{MAINNET,TESTNET}_URL` vars). An unknown network returns
 `notConfigured`. All reads are paginated with a 1 MiB response bound.
+
+## Errors
+
+`notFound` comes only from the mirror node's own answer: a well-formed topic-messages reply
+whose history holds no validly signed `DIDOwner` event. For an unknown topic the mirror node
+answers HTTP 200 with an empty `messages` list (checked on testnet and mainnet, 2026-12-11), so
+that case is `notFound` too. Failures are never `notFound`: an HTTP 404 (on any page: a wrong
+mirror URL or path gets one, an unknown topic does not), a reply that is not JSON or has no
+`messages` list, and the history limit above are `internalError`; other HTTP errors and an
+oversized reply are `networkError`.
 
 
 ## Command line

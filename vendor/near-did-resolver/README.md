@@ -86,7 +86,11 @@ Network selection: an explicit `did:near:<network>:<id>` segment wins; otherwise
 ## Deliberate deviations from `@kaytrust/did-near-resolver`
 
 1. **DIF error results instead of throws** — `invalidDid`, `notFound`, `notConfigured`,
-   `internalError`.
+   `internalError`. `notFound` comes only from NEAR's own answer: the structured
+   `UNKNOWN_ACCOUNT` error for the account, an account with no full-access `ed25519:` key, or a
+   registry that returns no owner for the DID. Anything else (an HTTP or RPC error, a reply
+   without the expected fields, an error about the registry contract's own account) is
+   `internalError`, never `notFound`.
 2. **Unique verification method ids** — upstream assigns every key the same `#owner` id, which
    violates DID Core's id-uniqueness for multi-key accounts. Here the first key is `#owner` and
    subsequent keys are `#owner-2`, `#owner-3`, …, all referenced from `authentication` and

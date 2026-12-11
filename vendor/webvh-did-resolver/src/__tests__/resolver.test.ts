@@ -97,6 +97,45 @@ describe("did:webvh DIF wrapper — error classification", () => {
     expect(result.didResolutionMetadata.error).toBe("notFound");
   });
 
+  const serveLogWithWitness = (witness: () => Response) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).endsWith("did-witness.json")
+          ? witness()
+          : new Response(FIXTURE_LOG, { status: 200 }),
+      ),
+    );
+
+  it.each([
+    ["HTTP 503", () => new Response("busy", { status: 503 })],
+    ["HTTP 429", () => new Response("slow down", { status: 429 })],
+    [
+      "a network failure",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])(
+    "classifies a witness file that cannot be fetched (%s) as a transport failure, not invalidDid (D17)",
+    async (_label, witness) => {
+      serveLogWithWitness(witness as () => Response);
+      const result = await resolve(FIXTURE_DID);
+      expect(result.didDocument).toBeNull();
+      expect(result.didResolutionMetadata.error).toBe("networkError");
+    },
+  );
+
+  it("still rejects a witnessed DID whose witness file is absent (HTTP 404)", async () => {
+    serveLogWithWitness(() => new Response("not found", { status: 404 }));
+    const result = await resolve(FIXTURE_DID);
+    expect(result.didDocument).toBeNull();
+    expect(result.didResolutionMetadata.error).toBe("invalidDid");
+    expect(result.didResolutionMetadata.message).toMatch(
+      /Witness threshold not met/,
+    );
+  });
+
   it("classifies transport failures as networkError, not invalidDid", async () => {
     vi.stubGlobal(
       "fetch",

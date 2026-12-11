@@ -13,7 +13,8 @@
  * ethers v6 uses `@noble/curves` and is already part of ThisDID's vetted
  * dependency set. Retired in favor of upstream if it migrates to ethers v6.
  */
-import { FetchRequest, JsonRpcProvider } from "ethers";
+import { FetchRequest, JsonRpcProvider, isError } from "ethers";
+import type { JsonRpcError, JsonRpcPayload } from "ethers";
 import type { DIDResolutionResult, ResolverRegistry } from "did-resolver";
 
 export interface EnsNetworkConfig {
@@ -47,6 +48,64 @@ function errorResult(error: string, message?: string): DIDResolutionResult {
     didDocument: null,
     didDocumentMetadata: {},
   };
+}
+
+/**
+ * A JSON-RPC error on an `eth_call` that is not a reverted call: the node
+ * failed (a rate limit, an internal error, missing state), so the chain gave
+ * no answer about the name.
+ */
+class RpcCallFailure extends Error {}
+
+/**
+ * The ENS Universal Resolver's errors for a name that cannot resolve: it has
+ * no resolver, or its resolver is not a contract. They are the contract's
+ * answer about the name, so the DID does not resolve.
+ */
+const UNRESOLVABLE_NAME_ERRORS = new Set([
+  "ResolverNotFound",
+  "ResolverNotContract",
+]);
+
+/**
+ * ethers 6 turns every JSON-RPC error on an `eth_call` into a CALL_EXCEPTION
+ * (`JsonRpcApiProvider.getRpcError`), and its ENS code reads any
+ * CALL_EXCEPTION from a resolver as "no such record" and answers null
+ * (`EnsResolver#fetch`, `getAddress`, `supportsWildcard`). A reverted call
+ * carries the revert data the node returned with it; a failure of the node
+ * carries none (`data` is null, ethers' "missing revert data"). This provider
+ * raises those as an `RpcCallFailure` instead, which ethers' ENS code lets
+ * through, so a null from it is always the chain's answer. A node that
+ * reports a revert without its data is counted as a failure too: the
+ * resolution then gives no opinion rather than a wrong `notFound`.
+ */
+class EnsJsonRpcProvider extends JsonRpcProvider {
+  override getRpcError(payload: JsonRpcPayload, error: JsonRpcError): Error {
+    const mapped = super.getRpcError(payload, error);
+    if (
+      payload.method === "eth_call" &&
+      isError(mapped, "CALL_EXCEPTION") &&
+      mapped.data == null
+    ) {
+      const code = error.error?.code;
+      return new RpcCallFailure(
+        `the Ethereum JSON-RPC node failed an eth_call` +
+          (typeof code === "number" ? ` (JSON-RPC error ${code})` : ""),
+      );
+    }
+    return mapped;
+  }
+}
+
+/**
+ * A failure's own text. ethers appends details to its error messages (the
+ * request URL, the call data, the node's reply); its `shortMessage` leaves
+ * them out.
+ */
+function failureMessage(cause: unknown): string | undefined {
+  if (!(cause instanceof Error)) return undefined;
+  const short = (cause as Error & { shortMessage?: unknown }).shortMessage;
+  return (typeof short === "string" ? short : cause.message).slice(0, 200);
 }
 
 /** The ethers connection for a network: its URL, plus its headers when it
@@ -102,16 +161,49 @@ export function getResolver(options: EnsResolverOptions): ResolverRegistry {
 
       // ethers providers retain request state; construct per resolution (the
       // Worker runtime also disables resolver caching for this driver).
-      const provider = new JsonRpcProvider(
+      const provider = new EnsJsonRpcProvider(
         connection(network),
         network.chainId,
       );
       try {
         const work = (async () => {
-          const ensResolver = await provider.getResolver(ensName);
-          if (!ensResolver) return errorResult("notFound");
-          const address = await ensResolver.getAddress();
-          if (!address) return errorResult("notFound");
+          let address: string | null;
+          try {
+            const ensResolver = await provider.getResolver(ensName);
+            // ethers answers null without a call when the name does not
+            // normalize (ENSIP-15), and on networks without a Universal
+            // Resolver when no resolver is set for it or a parent
+            if (!ensResolver) {
+              return errorResult(
+                "notFound",
+                "no resolver found for the ENS name",
+              );
+            }
+            address = await ensResolver.getAddress();
+          } catch (cause) {
+            // The node failed: no answer about the name.
+            if (cause instanceof RpcCallFailure) {
+              return errorResult("internalError", cause.message);
+            }
+            // The Universal Resolver's own answer: the name cannot resolve.
+            if (
+              isError(cause, "CALL_EXCEPTION") &&
+              cause.revert &&
+              UNRESOLVABLE_NAME_ERRORS.has(cause.revert.name)
+            ) {
+              return errorResult(
+                "notFound",
+                cause.revert.name === "ResolverNotFound"
+                  ? "the ENS name has no resolver"
+                  : "the ENS name's resolver is not a contract",
+              );
+            }
+            throw cause;
+          }
+          // The resolver answered: no address record (or the zero address).
+          if (!address) {
+            return errorResult("notFound", "the ENS name has no address");
+          }
 
           // Shape-compatible with the ecosystem reference driver, including
           // its legacy `<address>@eip155:<chainId>` account identifier.
@@ -155,10 +247,7 @@ export function getResolver(options: EnsResolverOptions): ResolverRegistry {
         provider.destroy();
       }
     } catch (cause) {
-      return errorResult(
-        "networkError",
-        cause instanceof Error ? cause.message.slice(0, 200) : undefined,
-      );
+      return errorResult("networkError", failureMessage(cause));
     }
   };
 

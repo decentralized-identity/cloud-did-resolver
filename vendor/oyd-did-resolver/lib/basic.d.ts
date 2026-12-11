@@ -16,6 +16,9 @@ export declare const LOCATION_PREFIX_ESCAPED = "%40";
 export declare const DEFAULT_LOCATION = "https://oydid.ownyourdata.eu";
 export declare const DEFAULT_DIGEST = "sha2-256";
 export declare const DEFAULT_ENCODING = "base58btc";
+/** The retrieval message for a repository's HTTP 404 (`fetchJson`). Only a
+ *  404 for the DID's own document makes it `notFound` (resolver.ts). */
+export declare const REPOSITORY_NOT_FOUND = "not found";
 /** Multicodec code for an Ed25519 public key (spec §3.1.1 #key_roles). */
 export declare const MULTICODEC_ED25519_PUB = 237;
 /** Multicodec code for a sha2-256 multihash (spec §4.2.1 #digests). */

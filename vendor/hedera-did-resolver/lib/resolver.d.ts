@@ -22,10 +22,19 @@
  * validation (see isValidEventEntry).
  *
  * Event history is BOUNDED AND FAIL-CLOSED: a topic with more messages than
- * `maxMessages` refuses to resolve (`resourceLimitExceeded`) rather than
- * composing from partial history — silent truncation would drop later
+ * `maxMessages` refuses to resolve (`internalError`, naming the limit) rather
+ * than composing from partial history — silent truncation would drop later
  * rotations/revocations/deletions, and on a publicly writable topic an
  * attacker could flood early positions to push signed events past any cap.
+ * The limit is this driver's, not a verdict about the DID, so the error is
+ * not `notFound` or any other answer.
+ *
+ * `notFound` comes only from the mirror node's own answer: a well-formed
+ * topic-messages reply whose history holds no validly signed DIDOwner event.
+ * For an unknown topic the mirror node answers HTTP 200 with an empty
+ * `messages` list (checked live on testnet and mainnet, 2026-12-11), which
+ * ends there. An HTTP error (404 included), a reply that is not JSON, or one
+ * without the `messages` list is `internalError` or `networkError`.
  */
 import type { ResolverRegistry } from "did-resolver";
 export interface HederaResolverOptions {

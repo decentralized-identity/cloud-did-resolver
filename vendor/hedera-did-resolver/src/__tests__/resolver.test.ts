@@ -106,13 +106,79 @@ describe("did:hedera resolution (live testnet captures)", () => {
     expect(result.didResolutionMetadata.error).toBe("notFound");
   });
 
-  it("maps a missing topic to notFound", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("{}", { status: 404 })),
-    );
+  it("keeps notFound for an unknown topic (the mirror node answers 200 with an empty list)", async () => {
+    // the mirror node's reply for an unknown topic, captured live on testnet
+    // and mainnet on 2026-12-11
+    stubMirror([]);
     const result = await resolve(TESTNET_DID);
     expect(result.didResolutionMetadata.error).toBe("notFound");
+  });
+});
+
+describe("did:hedera failures are not answers about the DID (D17)", () => {
+  /** The mirror node's 404 for a wrong path, captured live 2026-12-11. */
+  const MIRROR_NOT_FOUND = {
+    _status: { messages: [{ message: "Not found" }] },
+  };
+
+  it("reports a 404 on the first page as internalError, not notFound", async () => {
+    // a wrong mirror URL or path gets the mirror node's own 404 shape
+    for (const body of [MIRROR_NOT_FOUND, {}]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(body, { status: 404 })),
+      );
+      const result = await resolve(TESTNET_DID);
+      expect(result.didResolutionMetadata.error).toBe("internalError");
+      expect(result.didResolutionMetadata.message).toContain("HTTP 404");
+    }
+  });
+
+  it("reports a 404 on a later page as internalError", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("page=2")
+        ? Response.json(MIRROR_NOT_FOUND, { status: 404 })
+        : Response.json({
+            messages: liveMessages(),
+            links: { next: "/api/v1/topics/0.0.7280148/messages?page=2" },
+          }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolve(TESTNET_DID);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toContain("page 2");
+  });
+
+  it("reports a reply without the messages list as internalError", async () => {
+    for (const body of [
+      {},
+      { links: { next: null } },
+      { messages: null, links: { next: null } },
+      { messages: [{ text: "x" }], links: { next: null } },
+      { messages: [] },
+      { messages: [], links: { next: 7 } },
+      [],
+    ]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(body)),
+      );
+      const result = await resolve(TESTNET_DID);
+      expect(result.didResolutionMetadata.error).toBe("internalError");
+      expect(result.didResolutionMetadata.message).toBe(
+        "mirror node reply is not a topic messages page",
+      );
+    }
+  });
+
+  it("reports a reply that is not JSON as internalError", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>gateway</html>")),
+    );
+    const result = await resolve(TESTNET_DID);
+    expect(result.didResolutionMetadata.error).toBe("internalError");
   });
 });
 
@@ -172,7 +238,11 @@ describe("did:hedera bounded-history fail-closed behavior", () => {
   it("fails closed instead of composing from a truncated history", async () => {
     stubMirror(liveMessages());
     const result = await resolve(TESTNET_DID, { maxMessages: 2 });
-    expect(result.didResolutionMetadata.error).toBe("resourceLimitExceeded");
+    // the driver's own limit: internalError, never an answer about the DID
+    expect(result.didResolutionMetadata.error).toBe("internalError");
+    expect(result.didResolutionMetadata.message).toContain(
+      "more than 2 messages",
+    );
     expect(result.didDocument).toBeNull();
   });
 
@@ -184,7 +254,7 @@ describe("did:hedera bounded-history fail-closed behavior", () => {
     }));
     stubMirror([...garbage, ...liveMessages()]);
     const result = await resolve(TESTNET_DID, { maxMessages: 3 });
-    expect(result.didResolutionMetadata.error).toBe("resourceLimitExceeded");
+    expect(result.didResolutionMetadata.error).toBe("internalError");
     expect(result.didDocument).toBeNull();
   });
 
@@ -200,7 +270,7 @@ describe("did:hedera bounded-history fail-closed behavior", () => {
       ),
     );
     const result = await resolve(TESTNET_DID, { maxMessages: 2 });
-    expect(result.didResolutionMetadata.error).toBe("resourceLimitExceeded");
+    expect(result.didResolutionMetadata.error).toBe("internalError");
     expect(result.didDocument).toBeNull();
   });
 });

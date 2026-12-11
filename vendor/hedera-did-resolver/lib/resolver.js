@@ -189,7 +189,8 @@ export function getResolver(options) {
         const messages = [];
         let path = `/api/v1/topics/${topicId}/messages?limit=${PAGE_LIMIT}&order=asc`;
         const pageCap = Math.ceil(maxMessages / PAGE_LIMIT) + 2;
-        const truncated = () => new ResolutionError("resourceLimitExceeded", `topic has more than ${maxMessages} messages; refusing to resolve from partial history`);
+        // The limit is the driver's own: no answer about the DID.
+        const truncated = () => new ResolutionError("internalError", `topic has more than ${maxMessages} messages (this driver's limit); refusing to resolve from partial history`);
         for (let page = 0;; page++) {
             if (page >= pageCap)
                 throw truncated();
@@ -197,8 +198,14 @@ export function getResolver(options) {
                 headers: { accept: "application/json" },
                 signal: AbortSignal.timeout(timeoutMs),
             });
+            // Not even a 404 is an answer about the DID: for an unknown topic the
+            // mirror node answers 200 with an empty `messages` list (live,
+            // 2026-12-11). A 404 here is what a wrong mirror URL or path gets
+            // (the mirror node's generic `{"_status":{"messages":[{"message":
+            // "Not found"}]}}`), on the first page or a later one, or an
+            // intermediary's.
             if (response.status === 404) {
-                throw new ResolutionError("notFound", "HCS topic does not exist");
+                throw new ResolutionError("internalError", `mirror node HTTP 404 on page ${page + 1} of the topic messages (an unknown topic is not a 404)`);
             }
             if (!response.ok) {
                 throw new ResolutionError("networkError", `mirror node HTTP ${response.status}`);
@@ -207,11 +214,30 @@ export function getResolver(options) {
             if (text === null) {
                 throw new ResolutionError("networkError", "response exceeds size bound");
             }
-            const body = JSON.parse(text);
-            messages.push(...(body.messages ?? []));
+            let body;
+            try {
+                body = JSON.parse(text);
+            }
+            catch {
+                throw new ResolutionError("internalError", "mirror node reply is not JSON");
+            }
+            // A reply without the messages list (or the paging links) is not the
+            // topic's history: reading it as an empty one would say notFound.
+            if (!body ||
+                typeof body !== "object" ||
+                !Array.isArray(body.messages) ||
+                !body.messages.every((item) => item !== null &&
+                    typeof item === "object" &&
+                    typeof item.message === "string") ||
+                typeof body.links !== "object" ||
+                body.links === null ||
+                (body.links.next != null && typeof body.links.next !== "string")) {
+                throw new ResolutionError("internalError", "mirror node reply is not a topic messages page");
+            }
+            messages.push(...body.messages);
             if (messages.length > maxMessages)
                 throw truncated();
-            const next = body.links?.next;
+            const next = body.links.next;
             if (!next)
                 break;
             if (messages.length >= maxMessages)

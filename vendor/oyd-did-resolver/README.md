@@ -138,6 +138,12 @@ bounds (exceeding one is an `internalError` service limit, not
 `invalidDidDocument`), and `getResolver({ repositoryPolicy })` tunes the
 SSRF policy (scheme list, host allowlist, private-host toggle).
 
+`notFound` is reported only when the repository answers HTTP 404 for the
+DID's own document. Any other failure — a 404 for the document's log or for a
+version record, a transport error, an unexpected exception — is
+`internalError`, never `notFound` (deviation 8 in
+[REFERENCE-MAP.md](./REFERENCE-MAP.md#deliberate-deviations-each-one-is-a-review-point-for-the-method-author)).
+
 Three reference points are kept distinct. The **transliteration source** is
 the pinned commit
 [OwnYourData/oydid@48a62c9](https://github.com/OwnYourData/oydid/tree/48a62c9c67d63a316bf2ca507babfc59ae4f48e3)
