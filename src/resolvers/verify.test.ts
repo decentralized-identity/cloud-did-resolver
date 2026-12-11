@@ -798,3 +798,64 @@ describe("isVerificationExempt", () => {
     expect(isVerificationExempt("plc", DID)).toBe(false);
   });
 });
+
+describe("compareCores eip155 account ids", () => {
+  // An Ethereum-controlled did:iden3 identity: ThisDID's driver writes the
+  // account in EIP-55 case, iden3's reference driver in lowercase.
+  const ETH_DID =
+    "did:iden3:polygon:main:whhyWmcGPBhvSfjrkqq65wxiBHEx6WnW8cVKLqiyh";
+  const doc = (account: string) =>
+    result({
+      id: ETH_DID,
+      verificationMethod: [
+        {
+          id: `${ETH_DID}#ethereum-based-id`,
+          type: "EcdsaSecp256k1RecoveryMethod2020",
+          controller: ETH_DID,
+          blockchainAccountId: account,
+        },
+        {
+          id: `${ETH_DID}#state-info`,
+          type: "Iden3StateInfo2023",
+          controller: ETH_DID,
+          stateContractAddress:
+            "137:0x624ce98D2d27b20b8f8d521723Df8fC4db71D79D",
+          published: false,
+        },
+      ],
+    });
+
+  it("matches the same account in EIP-55 case and in lowercase", () => {
+    expect(
+      compareCores(
+        doc("eip155:137:0x57DB5bcbB79AE281F3fac4e25F1bB42b54C98DFc"),
+        doc("eip155:137:0x57db5bcbb79ae281f3fac4e25f1bb42b54c98dfc"),
+      ),
+    ).toBe("match");
+  });
+
+  it("mismatches another account, or the same address on another chain", () => {
+    const local = doc("eip155:137:0x57DB5bcbB79AE281F3fac4e25F1bB42b54C98DFc");
+    expect(
+      compareCores(
+        local,
+        doc("eip155:137:0x57db5bcbb79ae281f3fac4e25f1bb42b54c98dfd"),
+      ),
+    ).toBe("mismatch");
+    expect(
+      compareCores(
+        local,
+        doc("eip155:1:0x57db5bcbb79ae281f3fac4e25f1bb42b54c98dfc"),
+      ),
+    ).toBe("mismatch");
+  });
+
+  it("keeps other namespaces' account ids exact", () => {
+    expect(
+      compareCores(
+        doc("tezos:NetXdQprcVkpaWU:tz1S7GgVV4FPEGUVzepKBwx22DyNikdpa4X6"),
+        doc("tezos:NetXdQprcVkpaWU:tz1s7ggvv4fpeguvzepkbwx22dynikdpa4x6"),
+      ),
+    ).toBe("mismatch");
+  });
+});

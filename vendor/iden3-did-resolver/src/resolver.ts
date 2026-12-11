@@ -21,17 +21,25 @@
  *    strings; proof siblings render as decimal strings with trailing
  *    zeros trimmed (go-merkletree JSON semantics).
  *
- * The document carries a single `Iden3StateInfo2023` verification method —
- * no key material and no verification relationships, exactly like the
- * reference driver. Per-network RPC endpoints (e.g. Alchemy) are injected;
- * unconfigured networks fail closed.
+ * The document carries an `Iden3StateInfo2023` verification method and no
+ * verification relationships, like the reference driver. An Ethereum-
+ * controlled identity (its genesis starts with 7 zero bytes, go-iden3-core
+ * `EthAddressFromID`) also gets an `EcdsaSecp256k1RecoveryMethod2020` method
+ * with the controlling address (the specification, "Resolve" 6.2). Per-network
+ * RPC endpoints (e.g. Alchemy) are injected; unconfigured networks fail closed.
  *
- * The `state` resolution option selects a committed identity state (the
- * did:iden3 specification, "Resolve" 5.2, https://github.com/iden3/did-iden3,
- * as iden3's reference driver implements it, iden3/driver-did-iden3 at
- * 30ae48c623): one `getStateInfoByIdAndState(uint256,uint256)` call, the
- * record checked to be this identity's (5.2.2), and a document with `info`
- * and no `global` part, since the GIST cannot be read by state.
+ * Two resolution options select an earlier view (the did:iden3
+ * specification, "Resolve" 5.2 and 5.3, https://github.com/iden3/did-iden3,
+ * as iden3's reference driver implements them, iden3/driver-did-iden3 at
+ * 30ae48c623):
+ *  - `state`, a committed identity state: one
+ *    `getStateInfoByIdAndState(uint256,uint256)` call, the record checked to
+ *    be this identity's (5.2.2), and a document with `info` and no `global`
+ *    part, since the GIST cannot be read by state;
+ *  - `gist`, a GIST root: `getGISTProofByRoot(uint256,uint256)` and
+ *    `getGISTRootInfo(uint256)` give that root's record and this identity's
+ *    proof under it; when the proof is of existence, the identity's state at
+ *    that root is read as for `state` (5.3.1–5.3.4).
  */
 import type {
   DIDDocument,
@@ -80,11 +88,15 @@ const KNOWN_NETWORKS: Record<
   },
 };
 
-const CONTEXTS = [
-  "https://www.w3.org/ns/did/v1",
-  "https://schema.iden3.io/core/jsonld/auth.jsonld",
-  "https://schema.iden3.io/core/jsonld/iden3proofs.jsonld",
-];
+const DID_CONTEXT = "https://www.w3.org/ns/did/v1";
+const AUTH_CONTEXT = "https://schema.iden3.io/core/jsonld/auth.jsonld";
+/** Added when the document carries a GIST proof, as the reference does. */
+const PROOFS_CONTEXT = "https://schema.iden3.io/core/jsonld/iden3proofs.jsonld";
+/** The context of the specification's Ethereum-controlled example. It
+ * redirects to the DIF suite's context 2.0, the file the reference driver
+ * names directly. */
+const SECP256K1_RECOVERY_CONTEXT =
+  "https://w3id.org/security/suites/secp256k1recovery-2020/v2";
 
 class ResolutionError extends Error {
   constructor(
@@ -157,12 +169,12 @@ const FIELD_ORDER =
   21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 
 /**
- * The `state` option's value → uint256. It is written as the document's
- * `info.state` is rendered: 32 bytes of hex, little-endian, with an optional
- * `0x` prefix (the reference driver reads it with go-merkletree-sql v2.0.6
- * `NewHashFromHex`). Anything else is undefined.
+ * A `state` or `gist` option's value → uint256. It is written as the
+ * document's `info.state` and `global.root` are rendered: 32 bytes of hex,
+ * little-endian, with an optional `0x` prefix (the reference driver reads both
+ * with go-merkletree-sql v2.0.6 `NewHashFromHex`). Anything else is undefined.
  */
-function parseState(value: unknown): bigint | undefined {
+function parseHash(value: unknown): bigint | undefined {
   if (typeof value !== "string") return undefined;
   const match = /^(?:0x)?([0-9a-fA-F]{64})$/.exec(value);
   if (!match) return undefined;
@@ -186,6 +198,34 @@ function isGenesisState(id: DecodedId, state: bigint): boolean {
     if (parseInt(le[5 + i], 16) !== id.bytes[2 + i]) return false;
   }
   return true;
+}
+
+/**
+ * The controlling address of an Ethereum-controlled identity, or undefined:
+ * the genesis bytes start with 7 zero bytes and the other 20 are the address
+ * (go-iden3-core v2.4.0 `EthAddressFromID`, which the specification's 6.2.1
+ * check refers to).
+ */
+function ethereumAddress(id: DecodedId): Uint8Array | undefined {
+  if (id.bytes.subarray(2, 9).some((byte) => byte !== 0)) return undefined;
+  return id.bytes.subarray(9, 29);
+}
+
+/**
+ * An address in EIP-55 checksum case (ERC-55). The account id is CAIP-10
+ * (the DIF EcdsaSecp256k1RecoverySignature2020 suite, which the
+ * specification's 6.2.2 names), whose eip155 profile says implementers SHOULD
+ * produce checksum-case addresses.
+ */
+function checksumAddress(address: Uint8Array): string {
+  const hex = [...address].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hash = keccak_256(new TextEncoder().encode(hex));
+  let out = "0x";
+  for (let i = 0; i < 40; i++) {
+    const nibble = i % 2 === 0 ? hash[i >> 1] >> 4 : hash[i >> 1] & 0x0f;
+    out += nibble >= 8 ? hex[i].toUpperCase() : hex[i];
+  }
+  return out;
 }
 
 /** go-iden3-core DIDMethodByte. */
@@ -227,6 +267,7 @@ const SEL_STATE_INFO_BY_ID_AND_STATE = selector(
   "getStateInfoByIdAndState(uint256,uint256)",
 );
 const SEL_GIST_PROOF = selector("getGISTProof(uint256)");
+const SEL_GIST_PROOF_BY_ROOT = selector("getGISTProofByRoot(uint256,uint256)");
 const SEL_GIST_ROOT_INFO = selector("getGISTRootInfo(uint256)");
 
 const uint256Word = (value: bigint): string =>
@@ -269,6 +310,192 @@ function stateInfoJson(did: string, info: StateInfo): Record<string, string> {
   };
 }
 
+interface CallOutcome {
+  result?: string;
+  revertMessage?: string;
+}
+
+const doesNotExist = (outcome: CallOutcome): boolean =>
+  !outcome.result && /does not exist/i.test(outcome.revertMessage ?? "");
+
+/**
+ * A StateInfo return (7 words) as the document's `info`, or undefined when
+ * the contract says it does not exist. The record must be this identity's
+ * (the reference's `verifyContractState`), and the requested state's when one
+ * was asked for (5.2.2); any other revert is a networkError.
+ */
+function readStateInfo(
+  outcome: CallOutcome,
+  did: string,
+  id: bigint,
+  state?: bigint,
+): Record<string, string> | undefined {
+  if (doesNotExist(outcome)) return undefined;
+  if (!outcome.result) {
+    throw new ResolutionError(
+      "networkError",
+      String(outcome.revertMessage ?? "eth_call failed").slice(0, 160),
+    );
+  }
+  const w = words(outcome.result);
+  if (w.length < 7) {
+    throw new ResolutionError("invalidResponse", "malformed StateInfo return");
+  }
+  if (w[0] !== id || (state !== undefined && w[1] !== state)) {
+    throw new ResolutionError(
+      "invalidResponse",
+      "the State contract answered with another identity's or another state's record",
+    );
+  }
+  return stateInfoJson(did, {
+    state: w[1],
+    replacedByState: w[2],
+    createdAtTimestamp: w[3],
+    replacedAtTimestamp: w[4],
+    createdAtBlock: w[5],
+    replacedAtBlock: w[6],
+  });
+}
+
+/**
+ * A GistProof return (71 words: root, existence, 64 siblings, index, value,
+ * auxExistence, auxIndex, auxValue); when a root was asked for, the proof
+ * must be under it. Any revert is a networkError here: a `gist` request
+ * handles "Root does not exist" before.
+ */
+function readGistProof(outcome: CallOutcome, root?: bigint): bigint[] {
+  if (!outcome.result) {
+    throw new ResolutionError(
+      "networkError",
+      String(outcome.revertMessage ?? "GIST proof unavailable").slice(0, 160),
+    );
+  }
+  const w = words(outcome.result);
+  if (w.length < 71) {
+    throw new ResolutionError("invalidResponse", "malformed GistProof return");
+  }
+  if (root !== undefined && w[0] !== root) {
+    throw new ResolutionError(
+      "invalidResponse",
+      "the State contract answered with a proof under another GIST root",
+    );
+  }
+  return w;
+}
+
+/** A RootInfo return (6 words), which must be the proof's root. */
+function readRootInfo(outcome: CallOutcome, root: bigint): bigint[] {
+  if (!outcome.result) {
+    throw new ResolutionError(
+      "networkError",
+      String(outcome.revertMessage ?? "GIST root unavailable").slice(0, 160),
+    );
+  }
+  const w = words(outcome.result);
+  if (w.length < 6) {
+    throw new ResolutionError("invalidResponse", "malformed RootInfo return");
+  }
+  if (w[0] !== root) {
+    throw new ResolutionError(
+      "invalidResponse",
+      "the State contract answered with another GIST root's record",
+    );
+  }
+  return w;
+}
+
+/**
+ * The document's `global` part: the root's record and the identity's proof
+ * under it, written as go-merkletree-sql v2.0.6 writes a Proof (siblings to
+ * the last non-empty level, decimal; `node_aux` with the auxiliary leaf of a
+ * non-existence proof, as the reference's `GistInfo.ToDidRepresentation`).
+ */
+function gistGlobal(
+  rootInfo: bigint[],
+  proof: bigint[],
+): Record<string, unknown> {
+  const existence = proof[1] !== 0n;
+  const siblings = proof.slice(2, 66);
+  while (siblings.length > 0 && siblings[siblings.length - 1] === 0n) {
+    siblings.pop();
+  }
+  const auxExistence = proof[68] !== 0n;
+  return {
+    root: leHex(rootInfo[0]),
+    replacedByRoot: leHex(rootInfo[1]),
+    createdAtTimestamp: rootInfo[2].toString(),
+    replacedAtTimestamp: rootInfo[3].toString(),
+    createdAtBlock: rootInfo[4].toString(),
+    replacedAtBlock: rootInfo[5].toString(),
+    proof: {
+      type: "Iden3SparseMerkleTreeProof",
+      existence,
+      siblings: siblings.map((s) => s.toString()),
+      ...(!existence && auxExistence
+        ? {
+            node_aux: {
+              key: proof[69].toString(),
+              value: proof[70].toString(),
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+/**
+ * The DID document. The `Iden3StateInfo2023` method keeps the shape of the
+ * specification's examples and the reference driver (`verificationMethod`,
+ * `#state-info`, `info`), not the one its text 6.1 describes (owner's
+ * decision, 2026-12-11). An Ethereum-controlled identity also gets the
+ * `EcdsaSecp256k1RecoveryMethod2020` method first and its context, as in the
+ * specification's example (6.2); a GIST proof brings the proofs context.
+ */
+function composeDocument(
+  did: string,
+  id: DecodedId,
+  chainId: number,
+  stateContract: string,
+  state: {
+    info?: Record<string, string>;
+    global?: Record<string, unknown>;
+  },
+): DIDDocument {
+  const context = [DID_CONTEXT, AUTH_CONTEXT];
+  const verificationMethod: Record<string, unknown>[] = [];
+  const address = ethereumAddress(id);
+  if (address) {
+    context.push(SECP256K1_RECOVERY_CONTEXT);
+    verificationMethod.push({
+      id: `${did}#ethereum-based-id`,
+      type: "EcdsaSecp256k1RecoveryMethod2020",
+      controller: did,
+      blockchainAccountId: `eip155:${chainId}:${checksumAddress(address)}`,
+    });
+  }
+  if (state.global) context.push(PROOFS_CONTEXT);
+  verificationMethod.push({
+    id: `${did}#state-info`,
+    type: "Iden3StateInfo2023",
+    controller: did,
+    stateContractAddress: `${chainId}:${stateContract}`,
+    published: state.info !== undefined,
+    ...(state.info ? { info: state.info } : {}),
+    ...(state.global ? { global: state.global } : {}),
+  });
+  return {
+    "@context": context as never,
+    id: did,
+    verificationMethod: verificationMethod as never,
+  };
+}
+
+const documentResult = (didDocument: DIDDocument): DIDResolutionResult => ({
+  didResolutionMetadata: { contentType: "application/did+ld+json" },
+  didDocument,
+  didDocumentMetadata: {},
+});
+
 export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
   const networks = options?.networks ?? {};
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -304,11 +531,6 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
       offset += chunk.byteLength;
     }
     return new TextDecoder().decode(bytes);
-  }
-
-  interface CallOutcome {
-    result?: string;
-    revertMessage?: string;
   }
 
   /** Batched eth_calls; reverts surface per-call, transport errors throw. */
@@ -385,58 +607,77 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
         uint256Word(id.value) +
         uint256Word(state),
     ]);
-    let info: Record<string, string> | undefined;
-    if (outcome.result) {
-      const w = words(outcome.result);
-      if (w.length < 7) {
-        throw new ResolutionError(
-          "invalidResponse",
-          "malformed StateInfo return",
-        );
-      }
-      if (w[0] !== id.value || w[1] !== state) {
-        throw new ResolutionError(
-          "invalidResponse",
-          "the State contract answered with another identity's or another state's record",
-        );
-      }
-      info = stateInfoJson(did, {
-        state: w[1],
-        replacedByState: w[2],
-        createdAtTimestamp: w[3],
-        replacedAtTimestamp: w[4],
-        createdAtBlock: w[5],
-        replacedAtBlock: w[6],
-      });
-    } else if (!/does not exist/i.test(outcome.revertMessage ?? "")) {
-      throw new ResolutionError(
-        "networkError",
-        String(outcome.revertMessage).slice(0, 160),
-      );
-    } else if (!isGenesisState(id, state)) {
+    const info = readStateInfo(outcome, did, id.value, state);
+    if (info === undefined && !isGenesisState(id, state)) {
       return errorResult(
         "notFound",
         "the State contract has no such state for this identity, and it is not the identity's genesis state",
       );
     }
-    return {
-      didResolutionMetadata: { contentType: "application/did+ld+json" },
-      didDocument: {
-        "@context": CONTEXTS.slice(0, 2) as never,
-        id: did,
-        verificationMethod: [
-          {
-            id: `${did}#state-info`,
-            type: "Iden3StateInfo2023",
-            controller: did,
-            stateContractAddress: `${chainId}:${stateContract}`,
-            published: info !== undefined,
-            ...(info ? { info } : {}),
-          } as never,
-        ],
-      },
-      didDocumentMetadata: {},
-    };
+    return documentResult(
+      composeDocument(did, id, chainId, stateContract, { info }),
+    );
+  }
+
+  /**
+   * The document at a GIST root (the did:iden3 specification, "Resolve" 5.3):
+   * the identity's proof under that root and the root's record (5.3.1,
+   * 5.3.2), and, for a proof of existence, the identity's state the proof
+   * holds (5.3.3, 5.3.4; by `getStateInfoByIdAndState`, as the reference
+   * does, since the State contract has no `getStateInfoByState`). A root the
+   * contract does not know is notFound; a proof of non-existence resolves
+   * unpublished, with the GIST part only.
+   */
+  async function resolveAtGist(
+    did: string,
+    id: DecodedId,
+    root: bigint,
+    network: Iden3Network,
+    stateContract: string,
+    chainId: number,
+  ): Promise<DIDResolutionResult> {
+    const [proofOutcome, rootInfoOutcome] = await ethCalls(
+      network,
+      stateContract,
+      [
+        "0x" +
+          SEL_GIST_PROOF_BY_ROOT +
+          uint256Word(id.value) +
+          uint256Word(root),
+        "0x" + SEL_GIST_ROOT_INFO + uint256Word(root),
+      ],
+    );
+    if (doesNotExist(proofOutcome)) {
+      return errorResult(
+        "notFound",
+        "the State contract has no such GIST root",
+      );
+    }
+    const proof = readGistProof(proofOutcome, root);
+    const rootInfo = readRootInfo(rootInfoOutcome, root);
+    let info: Record<string, string> | undefined;
+    if (proof[1] !== 0n) {
+      const value = proof[67];
+      const [stateOutcome] = await ethCalls(network, stateContract, [
+        "0x" +
+          SEL_STATE_INFO_BY_ID_AND_STATE +
+          uint256Word(id.value) +
+          uint256Word(value),
+      ]);
+      info = readStateInfo(stateOutcome, did, id.value, value);
+      if (info === undefined) {
+        return errorResult(
+          "notFound",
+          "the State contract has no record of the identity's state under this GIST root",
+        );
+      }
+    }
+    return documentResult(
+      composeDocument(did, id, chainId, stateContract, {
+        info,
+        global: gistGlobal(rootInfo, proof),
+      }),
+    );
   }
 
   const resolveMethod =
@@ -491,23 +732,40 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
         // The method defines `state` and `gist` ("Resolve" 5.2, 5.3) and no
         // versionId or versionTime; an option the driver cannot honour is
         // refused, never answered with the latest state.
-        for (const name of ["gist", "versionId", "versionTime"]) {
+        for (const name of ["versionId", "versionTime"]) {
           if (options?.[name] !== undefined) {
             return errorResult(
               "featureNotSupported",
-              name === "gist"
-                ? `the \`gist\` option of did:${method} is not supported by this driver`
-                : `did:${method} selects a state with the \`state\` option; \`${name}\` is not supported`,
+              `did:${method} selects an earlier view with the \`state\` or \`gist\` option; \`${name}\` is not supported`,
             );
           }
         }
+        // The specification lists `state` and `gist` as separate requests,
+        // each with its own read ("Resolve"); the reference refuses both
+        // together.
+        if (options?.state !== undefined && options?.gist !== undefined) {
+          return errorResult(
+            "invalidOptions",
+            "state and gist cannot be combined: each selects its own view of the identity",
+          );
+        }
         let requestedState: bigint | undefined;
         if (options?.state !== undefined) {
-          requestedState = parseState(options.state);
+          requestedState = parseHash(options.state);
           if (requestedState === undefined) {
             return errorResult(
               "invalidOptions",
               "state must be 32 bytes in hexadecimal (64 digits, optionally prefixed 0x), little-endian as the document's info.state is written",
+            );
+          }
+        }
+        let requestedRoot: bigint | undefined;
+        if (options?.gist !== undefined) {
+          requestedRoot = parseHash(options.gist);
+          if (requestedRoot === undefined) {
+            return errorResult(
+              "invalidOptions",
+              "gist must be 32 bytes in hexadecimal (64 digits, optionally prefixed 0x), little-endian as the document's global.root is written",
             );
           }
         }
@@ -535,7 +793,20 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
             chainId,
           );
         }
+        if (requestedRoot !== undefined) {
+          return await resolveAtGist(
+            did,
+            decoded,
+            requestedRoot,
+            configured,
+            stateContract,
+            chainId,
+          );
+        }
 
+        // The latest view (5.1): the identity's latest state (an identity
+        // the contract does not know is unpublished, not an error), its
+        // proof under the latest GIST root, and that root's record.
         const [stateOutcome, proofOutcome] = await ethCalls(
           configured,
           stateContract,
@@ -544,107 +815,19 @@ export function getResolver(options?: Iden3ResolverOptions): ResolverRegistry {
             "0x" + SEL_GIST_PROOF + uint256Word(id),
           ],
         );
-
-        let published = false;
-        let info: Record<string, string> | undefined;
-        if (stateOutcome.result) {
-          const w = words(stateOutcome.result);
-          if (w.length < 7) {
-            throw new ResolutionError(
-              "invalidResponse",
-              "malformed StateInfo return",
-            );
-          }
-          published = true;
-          info = stateInfoJson(did, {
-            state: w[1],
-            replacedByState: w[2],
-            createdAtTimestamp: w[3],
-            replacedAtTimestamp: w[4],
-            createdAtBlock: w[5],
-            replacedAtBlock: w[6],
-          });
-        } else if (!/does not exist/i.test(stateOutcome.revertMessage ?? "")) {
-          throw new ResolutionError(
-            "networkError",
-            String(stateOutcome.revertMessage).slice(0, 160),
-          );
-        }
-
-        if (!proofOutcome.result) {
-          throw new ResolutionError(
-            "networkError",
-            String(
-              proofOutcome.revertMessage ?? "GIST proof unavailable",
-            ).slice(0, 160),
-          );
-        }
-        const proofWords = words(proofOutcome.result);
-        if (proofWords.length < 71) {
-          throw new ResolutionError(
-            "invalidResponse",
-            "malformed GistProof return",
-          );
-        }
-        const gistRoot = proofWords[0];
-        const existence = proofWords[1] !== 0n;
-        const siblings = proofWords.slice(2, 66);
-        while (siblings.length > 0 && siblings[siblings.length - 1] === 0n) {
-          siblings.pop();
-        }
-
+        const info = readStateInfo(stateOutcome, did, id);
+        const proof = readGistProof(proofOutcome);
         const [rootInfoOutcome] = await ethCalls(configured, stateContract, [
-          "0x" + SEL_GIST_ROOT_INFO + uint256Word(gistRoot),
+          "0x" + SEL_GIST_ROOT_INFO + uint256Word(proof[0]),
         ]);
-        if (!rootInfoOutcome.result) {
-          throw new ResolutionError(
-            "networkError",
-            String(
-              rootInfoOutcome.revertMessage ?? "GIST root unavailable",
-            ).slice(0, 160),
-          );
-        }
-        const rootWords = words(rootInfoOutcome.result);
-        if (rootWords.length < 6) {
-          throw new ResolutionError(
-            "invalidResponse",
-            "malformed RootInfo return",
-          );
-        }
+        const rootInfo = readRootInfo(rootInfoOutcome, proof[0]);
 
-        const didDocument: DIDDocument = {
-          "@context": [...CONTEXTS] as never,
-          id: did,
-          verificationMethod: [
-            {
-              id: `${did}#state-info`,
-              type: "Iden3StateInfo2023",
-              controller: did,
-              stateContractAddress: `${chainId}:${stateContract}`,
-              published,
-              ...(info ? { info } : {}),
-              global: {
-                root: leHex(rootWords[0]),
-                replacedByRoot: leHex(rootWords[1]),
-                createdAtTimestamp: rootWords[2].toString(),
-                replacedAtTimestamp: rootWords[3].toString(),
-                createdAtBlock: rootWords[4].toString(),
-                replacedAtBlock: rootWords[5].toString(),
-                proof: {
-                  type: "Iden3SparseMerkleTreeProof",
-                  existence,
-                  siblings: siblings.map((s) => s.toString()),
-                },
-              },
-            } as never,
-          ],
-        };
-
-        return {
-          didResolutionMetadata: { contentType: "application/did+ld+json" },
-          didDocument,
-          didDocumentMetadata: {},
-        };
+        return documentResult(
+          composeDocument(did, decoded, chainId, stateContract, {
+            info,
+            global: gistGlobal(rootInfo, proof),
+          }),
+        );
       } catch (cause) {
         if (cause instanceof ResolutionError) {
           return errorResult(cause.code, cause.message);

@@ -194,6 +194,37 @@ describe("resolution options (D20, D21)", () => {
     expect(key.bodies).toHaveLength(0);
   });
 
+  it("sends did:iden3's gist to ThisDID's driver only", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const IDEN3 =
+      "did:iden3:polygon:main:wpaFHwfPYjVnimeX1gSxvxonmQ1NG66AcAPPbDWn8";
+    // A past GIST root of Polygon mainnet, in force until block 82282959.
+    const gist =
+      "13b5adc020c2f2e14f6b206bb8d03f7bb86069651c809ea4d1cab365e22c7d01";
+    const iden3 = recordingDriver("iden3", { id: IDEN3 });
+    const result = await resolveDid(
+      IDEN3,
+      { ...baseEnv, DRIVER_IDEN3: iden3.binding } as Env,
+      undefined,
+      { gist: [gist] },
+    );
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(iden3.bodies[0]).toMatchObject({ did: IDEN3, options: { gist } });
+    expect(result.didResolutionMetadata.chain).toBe("local");
+    expect(fetch).not.toHaveBeenCalled();
+
+    const key = recordingDriver("key", { id: "did:key:z6MkTest" });
+    const other = await resolveDid(
+      "did:key:z6MkTest",
+      { ...baseEnv, DRIVER_KEY: key.binding } as Env,
+      undefined,
+      { gist: [gist] },
+    );
+    expect(other.didResolutionMetadata.error).toBe("featureNotSupported");
+    expect(key.bodies).toHaveLength(0);
+  });
+
   it("answers featureNotSupported when no route can honour the option at present (fail-closed)", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

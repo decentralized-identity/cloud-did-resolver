@@ -504,7 +504,8 @@ available:
   match. Legitimate keyless documents remain comparable when their controllers, aliases, or
   services carry identity state. Keyless methods the comparator DOES understand are compared by their real security
   state: iden3/polygonid documents compare the on-chain identity state, GIST root, State contract,
-  and proof — not just key sets. Deactivated outcomes remain semantic verifier results even when
+  and proof — not just key sets. An `eip155` account id compares in one letter case: EIP-55's
+  mixed case is a checksum over the same address. Deactivated outcomes remain semantic verifier results even when
   their DID document is null, so active-versus-deactivated is recorded as a hard mismatch; when
   both providers return deactivated documents, those documents are still fully compared.
 
@@ -705,15 +706,16 @@ as `application/problem+json`.
 | `versionNumber`   | did:webvh                                                                                             |
 | `versionSequence` | did:cid                                                                                               |
 | `state`           | did:iden3 and did:polygonid: a committed identity state, 64 hex digits as the document's `info.state` |
+| `gist`            | did:iden3 and did:polygonid: a GIST root, 64 hex digits as the document's `global.root`               |
 | `noCache=true`    | ThisDID's own drivers, which keep no document cache; never an upstream                                |
 
 A request carrying options goes only to routes that honour every one of them. ThisDID never answers
 a version request with the latest version. An option no route can honour for the method is
 `featureNotSupported` (501). An invalid one is `invalidOptions` (400); invalid means repeated,
 `versionId` together with `versionTime`, a `versionTime` other than exactly
-`YYYY-MM-DDThh:mm:ssZ`, a did:iden3 `state` other than 64 hex digits, or `accept` sent in the query
-rather than as the Accept header. Option errors are the client's, so they are not recorded in the
-analytics.
+`YYYY-MM-DDThh:mm:ssZ`, a did:iden3 `state` or `gist` other than 64 hex digits, `state` together
+with `gist`, or `accept` sent in the query rather than as the Accept header. Option errors are the
+client's, so they are not recorded in the analytics.
 
 ```bash
 curl -H 'Accept: application/json' 'https://thisdid.com/1.0/identifiers/did%3Acid%3Abagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq?versionSequence=1'

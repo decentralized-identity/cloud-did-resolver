@@ -24,6 +24,8 @@ resolution result as JSON on stdout. The same command serves did:polygonid.
 Options:
   --state <hex>          resolve at this committed identity state: 64 hex digits,
                          little-endian, as the document's info.state is written
+  --gist <hex>           resolve under this GIST root: 64 hex digits, little-endian,
+                         as the document's global.root is written (not with --state)
   --version-id <id>      pass versionId to the resolver (did:iden3 defines none:
                          answered featureNotSupported)
   --version-time <iso>   pass versionTime to the resolver (likewise)
@@ -95,7 +97,7 @@ export function optionsFromEnv(env) {
         options.timeoutMs = timeoutMs;
     return options;
 }
-/** Parse `<did> [--state h] [--version-id x] [--version-time t] [--compact] [--help]`. */
+/** Parse `<did> [--state h] [--gist h] [--version-id x] [--version-time t] [--compact] [--help]`. */
 export function parseArgs(argv) {
     const parsed = {
         resolutionOptions: {},
@@ -113,6 +115,7 @@ export function parseArgs(argv) {
             continue;
         }
         if (arg === "--state" ||
+            arg === "--gist" ||
             arg === "--version-id" ||
             arg === "--version-time") {
             const value = argv[i + 1];
@@ -121,6 +124,8 @@ export function parseArgs(argv) {
             }
             if (arg === "--state")
                 parsed.resolutionOptions.state = value;
+            else if (arg === "--gist")
+                parsed.resolutionOptions.gist = value;
             else if (arg === "--version-id")
                 parsed.resolutionOptions.versionId = value;
             else

@@ -21,17 +21,25 @@
  *    strings; proof siblings render as decimal strings with trailing
  *    zeros trimmed (go-merkletree JSON semantics).
  *
- * The document carries a single `Iden3StateInfo2023` verification method —
- * no key material and no verification relationships, exactly like the
- * reference driver. Per-network RPC endpoints (e.g. Alchemy) are injected;
- * unconfigured networks fail closed.
+ * The document carries an `Iden3StateInfo2023` verification method and no
+ * verification relationships, like the reference driver. An Ethereum-
+ * controlled identity (its genesis starts with 7 zero bytes, go-iden3-core
+ * `EthAddressFromID`) also gets an `EcdsaSecp256k1RecoveryMethod2020` method
+ * with the controlling address (the specification, "Resolve" 6.2). Per-network
+ * RPC endpoints (e.g. Alchemy) are injected; unconfigured networks fail closed.
  *
- * The `state` resolution option selects a committed identity state (the
- * did:iden3 specification, "Resolve" 5.2, https://github.com/iden3/did-iden3,
- * as iden3's reference driver implements it, iden3/driver-did-iden3 at
- * 30ae48c623): one `getStateInfoByIdAndState(uint256,uint256)` call, the
- * record checked to be this identity's (5.2.2), and a document with `info`
- * and no `global` part, since the GIST cannot be read by state.
+ * Two resolution options select an earlier view (the did:iden3
+ * specification, "Resolve" 5.2 and 5.3, https://github.com/iden3/did-iden3,
+ * as iden3's reference driver implements them, iden3/driver-did-iden3 at
+ * 30ae48c623):
+ *  - `state`, a committed identity state: one
+ *    `getStateInfoByIdAndState(uint256,uint256)` call, the record checked to
+ *    be this identity's (5.2.2), and a document with `info` and no `global`
+ *    part, since the GIST cannot be read by state;
+ *  - `gist`, a GIST root: `getGISTProofByRoot(uint256,uint256)` and
+ *    `getGISTRootInfo(uint256)` give that root's record and this identity's
+ *    proof under it; when the proof is of existence, the identity's state at
+ *    that root is read as for `state` (5.3.1–5.3.4).
  */
 import type { ResolverRegistry } from "did-resolver";
 export interface Iden3Network {

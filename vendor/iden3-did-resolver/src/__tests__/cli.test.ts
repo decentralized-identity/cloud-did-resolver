@@ -62,6 +62,9 @@ describe(COMMAND, () => {
     expect(parseArgs(["did:iden3:x", "--state"]).error).toBe(
       "--state requires a value",
     );
+    expect(parseArgs(["did:iden3:x", "--gist"]).error).toBe(
+      "--gist requires a value",
+    );
   });
 
   it("passes resolution options and --compact through", () => {
@@ -88,6 +91,14 @@ describe(COMMAND, () => {
     const parsed = parseArgs(["did:iden3:x", "--state", state]);
     expect(parsed.error).toBeUndefined();
     expect(parsed.resolutionOptions).toEqual({ state });
+  });
+
+  it("passes --gist through as the gist option", () => {
+    const gist =
+      "13b5adc020c2f2e14f6b206bb8d03f7bb86069651c809ea4d1cab365e22c7d01";
+    const parsed = parseArgs(["did:iden3:x", "--gist", gist]);
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.resolutionOptions).toEqual({ gist });
   });
 
   it("reports a malformed DID as invalidDid JSON with exit 1", async () => {

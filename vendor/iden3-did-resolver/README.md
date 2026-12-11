@@ -12,7 +12,9 @@ JSON-RPC (`eth_call`), replacing the heavyweight js-sdk path. Sole dependency: `
   the blockchain/network byte map) — an identifier whose typing disagrees with its DID method or
   network is `invalidDid`, matching the reference core.
 - **Three `eth_call`s (two round-trips)** against the State contract: `getStateInfoById`,
-  `getGISTProof` (71-word static struct, trailing-zero siblings trimmed), `getGISTRootInfo`.
+  `getGISTProof` (71-word static struct, trailing-zero siblings trimmed), `getGISTRootInfo`. The state
+  record must be the identity's (as the reference driver checks) and the root record the proof's.
+  A non-existence proof with an auxiliary leaf carries it as `node_aux` (go-merkletree-sql's JSON).
 - **Encoding rules validated live before implementation**: IDs convert to uint256
   **little-endian** (big-endian reverts "Identity does not exist"); state/root hashes render as
   **little-endian hex**. Unpublished identities resolve with `published: false`, never an error.
@@ -22,18 +24,28 @@ JSON-RPC (`eth_call`), replacing the heavyweight js-sdk path. Sole dependency: `
   with `info` and no `global` part. The value is 64 hex digits, little-endian, written as the
   document's `info.state` (an optional `0x` is accepted); anything else is `invalidOptions`. A state
   the contract does not hold for the identity is `notFound`, unless it is the identity's own genesis
-  state, which need not be published and resolves `published: false`. The method's `gist` option
-  (5.3) is not implemented, and did:iden3 defines no `versionId` or `versionTime`: all three are
-  `featureNotSupported`, never the latest state.
-- The document carries a single keyless `Iden3StateInfo2023` verification method — exactly like
-  the reference driver. (The mother Worker's probation comparator has a matching
-  state-material extractor, so two documents with different states can never verify as a match.)
+  state, which need not be published and resolves `published: false`.
+- **The `gist` resolution option** (5.3): `getGISTProofByRoot` and `getGISTRootInfo` give that
+  root's record and the identity's proof under it; when the proof is of existence, the state it
+  holds is read as for `state`. The value is 64 hex digits, little-endian, written as the
+  document's `global.root`. A root the contract does not hold is `notFound`; an identity absent
+  from it resolves `published: false` with the non-existence proof. `state` and `gist` together are
+  `invalidOptions`, as the reference refuses them. did:iden3 defines no `versionId` or
+  `versionTime`: both are `featureNotSupported`, never the latest state.
+- The document carries a keyless `Iden3StateInfo2023` verification method, in the shape of the
+  specification's examples and the reference driver. An **Ethereum-controlled identity** (genesis
+  starting with 7 zero bytes, go-iden3-core `EthAddressFromID`) also gets an
+  `EcdsaSecp256k1RecoveryMethod2020` method, `#ethereum-based-id`, whose `blockchainAccountId` is
+  `eip155:<chain>:<address>` in EIP-55 case, as CAIP-10's eip155 profile asks (spec 6.2). (The
+  mother Worker's probation comparator has a matching state-material extractor, so two documents
+  with different states can never verify as a match.)
 
 Supported networks (built-in State-contract map, extensible per network): `polygon:main`
 (`0x624ce98D2d27b20b8f8d521723Df8fC4db71D79D`, chain 137) and `polygon:amoy`
 (`0x1a4cC30f2aA0377b0c3bc9848766D90cb4404124`, chain 80002). RPC URLs are injected via
-`getResolver({ networks })` (the ThisDID workers feed `IDEN3_RPC_POLYGON_{MAIN,AMOY}_URL` /
-`POLYGONID_RPC_POLYGON_{MAIN,AMOY}_URL` secrets). A network's optional `rpcHeaders` are sent with
+`getResolver({ networks })` (the ThisDID workers build them from
+`IDEN3_RPC_POLYGON_{MAIN,AMOY}_BASE_URL` / `POLYGONID_RPC_POLYGON_{MAIN,AMOY}_BASE_URL` and send
+`ALCHEMY_API_KEY` as a header). A network's optional `rpcHeaders` are sent with
 every request to its `rpcUrl`, so an API key can travel as `Authorization: Bearer <key>` instead
 of inside the URL.
 
@@ -63,7 +75,8 @@ command line and never part of a URL.
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
 (`didResolutionMetadata.error`), 2 on a usage or configuration error.
-`--state <hex>` resolves at a committed identity state; `--version-id <id>` and
+`--state <hex>` resolves at a committed identity state and `--gist <hex>` under a GIST root;
+`--version-id <id>` and
 `--version-time <iso>` are passed through as resolution options (did:iden3 defines neither, so
 they are answered `featureNotSupported`), `--compact` prints single-line JSON, `--help` prints the
 full reference. Host options are read from the environment, under the same names the ThisDID

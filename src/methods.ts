@@ -412,9 +412,9 @@ export const PROBATION_METHODS: Set<string> = new Set([
  * - cid: versionTime and versionSequence (the did:cid specification);
  * - ethr: versionId and versionTime, handed to the core's DID URL query
  *   (src/driver-workers/ethr/options.ts);
- * - iden3 and polygonid: state, a committed identity state (the did:iden3
- *   specification, "Resolve" 5.2; vendor/iden3-did-resolver/src/resolver.ts,
- *   added 2026-12-11).
+ * - iden3 and polygonid: state, a committed identity state, and gist, a GIST
+ *   root (the did:iden3 specification, "Resolve" 5.2 and 5.3;
+ *   vendor/iden3-did-resolver/src/resolver.ts, added 2026-12-11).
  * Mirror into web/src/lib/methods.ts when the site offers options.
  */
 export const LOCAL_DRIVER_OPTIONS: Readonly<Record<string, readonly string[]>> =
@@ -422,8 +422,8 @@ export const LOCAL_DRIVER_OPTIONS: Readonly<Record<string, readonly string[]>> =
     webvh: ["versionId", "versionTime", "versionNumber"],
     cid: ["versionTime", "versionSequence"],
     ethr: ["versionId", "versionTime"],
-    iden3: ["state"],
-    polygonid: ["state"],
+    iden3: ["state", "gist"],
+    polygonid: ["state", "gist"],
   };
 
 /** True when ThisDID advertises a resolution route for the method. */

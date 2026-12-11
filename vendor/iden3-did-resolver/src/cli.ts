@@ -30,6 +30,8 @@ resolution result as JSON on stdout. The same command serves did:polygonid.
 Options:
   --state <hex>          resolve at this committed identity state: 64 hex digits,
                          little-endian, as the document's info.state is written
+  --gist <hex>           resolve under this GIST root: 64 hex digits, little-endian,
+                         as the document's global.root is written (not with --state)
   --version-id <id>      pass versionId to the resolver (did:iden3 defines none:
                          answered featureNotSupported)
   --version-time <iso>   pass versionTime to the resolver (likewise)
@@ -121,7 +123,7 @@ export function optionsFromEnv(env: CliEnv): Iden3ResolverOptions {
   return options;
 }
 
-/** Parse `<did> [--state h] [--version-id x] [--version-time t] [--compact] [--help]`. */
+/** Parse `<did> [--state h] [--gist h] [--version-id x] [--version-time t] [--compact] [--help]`. */
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const parsed: ParsedArgs = {
     resolutionOptions: {},
@@ -140,6 +142,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     }
     if (
       arg === "--state" ||
+      arg === "--gist" ||
       arg === "--version-id" ||
       arg === "--version-time"
     ) {
@@ -148,6 +151,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         return { ...parsed, error: `${arg} requires a value` };
       }
       if (arg === "--state") parsed.resolutionOptions.state = value;
+      else if (arg === "--gist") parsed.resolutionOptions.gist = value;
       else if (arg === "--version-id")
         parsed.resolutionOptions.versionId = value;
       else parsed.resolutionOptions.versionTime = value;

@@ -307,6 +307,19 @@ const TZ_ACCOUNT_ANCHORED_VM_TYPES = new Set([
   "P256PublicKeyBLAKE2BDigestSize20Base58CheckEncoded2021",
 ]);
 
+/**
+ * A CAIP-10 account id as compared, with an eip155 address in one letter
+ * case. EIP-55's mixed case is a checksum over the same 20 bytes: the CAIP-10
+ * eip155 profile (ChainAgnostic namespaces, eip155/caip10.md) has implementers
+ * produce it and accept lowercase too. iden3's reference driver, which Archon
+ * and Godiddy run, writes an Ethereum-controlled identity's account in
+ * lowercase; ThisDID's driver writes it in EIP-55 case (2026-12-11).
+ */
+function accountAnchor(account: string): string {
+  const eip155 = /^(eip155:[0-9]+:)(0x[0-9a-fA-F]{40})$/.exec(account);
+  return `caip10:${eip155 ? eip155[1] + eip155[2].toLowerCase() : account}`;
+}
+
 function keyMaterial(
   vm: Record<string, unknown>,
   tezosDocument: boolean,
@@ -318,7 +331,7 @@ function keyMaterial(
     TZ_ACCOUNT_ANCHORED_VM_TYPES.has(vm.type as string) &&
     typeof vm.blockchainAccountId === "string"
   ) {
-    return `caip10:${vm.blockchainAccountId}`;
+    return accountAnchor(vm.blockchainAccountId);
   }
   const ed25519 = ed25519Canonical(vm);
   if (ed25519) return ed25519;
@@ -334,7 +347,7 @@ function keyMaterial(
     return `jwk:${canonicalJwk(vm.publicKeyJwk as Record<string, unknown>)}`;
   }
   if (typeof vm.blockchainAccountId === "string") {
-    return `caip10:${vm.blockchainAccountId}`;
+    return accountAnchor(vm.blockchainAccountId);
   }
   return undefined;
 }
