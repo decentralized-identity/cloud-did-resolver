@@ -78,6 +78,22 @@ interface Props {
   copied: boolean;
 }
 
+/** The mismatch badge's text: who was served and why (src/resolvers/adjudications.ts). */
+function mismatchText(
+  provider: string | undefined,
+  reason: string | undefined,
+  route: "local" | "upstream",
+): string {
+  const name = (provider ?? "upstream").replace(/^./, (c) => c.toUpperCase());
+  if (reason === "deactivationConflict")
+    return `${name} disagrees on deactivation — the deactivated answer is shown`;
+  if (reason?.startsWith("adjudicated:"))
+    return `${name} differs on a point the method specification decides — the specified answer is shown`;
+  return route === "local"
+    ? `${name} returned a different document — ThisDID's answer is shown and logged for review`
+    : `Served from ${name} — ThisDID verification mismatch, logged for review`;
+}
+
 /** The unverified badge's text, by the reason src/resolvers/verify.ts and src/resolve.ts record. */
 function unverifiedText(reason: string | undefined): string {
   if (reason === "upstreamUnsupported")
@@ -88,6 +104,10 @@ function unverifiedText(reason: string | undefined): string {
     return "Unverified — the double-check upstream was rate-limited.";
   if (reason === "unverifiableMaterial")
     return "Unverified — the document holds key material the comparison cannot check.";
+  if (reason === "upstreamLacksOption")
+    return "Unverified — no upstream confirmed to honour this request's options could double-check it.";
+  if (reason === "differentVersions")
+    return "Unverified — the double-check upstream answered a different version.";
   if (reason?.startsWith("upstream:"))
     return "Unverified — the double-check upstream returned no document to compare.";
   return "Unverified — this result could not be double-checked.";
@@ -189,11 +209,11 @@ export function Results({ view, tab, setTab, copy, copied }: Props) {
                   "1px solid color-mix(in srgb, var(--res-c) 40%, transparent)",
               }}
             >
-              Served from{" "}
-              {(view.verification.provider ?? "upstream").replace(/^./, (c) =>
-                c.toUpperCase(),
-              )}{" "}
-              — ThisDID verification mismatch
+              {mismatchText(
+                view.verification.provider,
+                view.verification.reason,
+                view.route,
+              )}
             </div>
           )}
           {view.verification?.status === "unverified" && (

@@ -1,0 +1,167 @@
+{
+  "source": "Live responses captured 2026-12-11 by the read-only upstream conformance check (.notes/other/upstream-conformance-2026-12-11/). Bodies are verbatim.",
+  "responses": [
+    {
+      "name": "archon-valid",
+      "provider": "archon",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff",
+      "query": "",
+      "status": 200,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://w3id.org/security/suites/ed25519-2020/v1\"],\"id\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"controller\":[\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\"],\"verificationMethod\":[{\"id\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"publicKeyMultibase\":\"z6Mkqzp1RJgAk4z7j8ZaTKSpAkxUVWpi98bwB6G3Hby1epq8\"}],\"authentication\":[\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\"]},\"didResolutionMetadata\":{\"driverDuration\":1506,\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:04:08Z\",\"did\":{\"didString\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"methodSpecificId\":\"mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"method\":\"cheqd\"},\"pattern\":\"^(did:cheqd:.+)$\",\"driverUrl\":\"http://cheqd-did-driver:8080/1.0/identifiers/$1\",\"duration\":1506},\"didDocumentMetadata\":{\"created\":\"2025-09-23T08:23:56Z\",\"versionId\":\"249fdf8a-4199-40b1-aa1f-e3222002231d\"}}"
+    },
+    {
+      "name": "archon-notFound",
+      "provider": "archon",
+      "did": "did:cheqd:mainnet:00000000-0000-4000-8000-000000000000",
+      "query": "",
+      "status": 404,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":null,\"didResolutionMetadata\":{\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:04:13Z\",\"did\":{\"didString\":\"did:cheqd:mainnet:00000000-0000-4000-8000-000000000000\",\"methodSpecificId\":\"00000000-0000-4000-8000-000000000000\",\"method\":\"cheqd\"},\"error\":{\"type\":\"NOT_FOUND\",\"title\":\"The DID or DID document was not found.\"}},\"didDocumentMetadata\":{}}"
+    },
+    {
+      "name": "archon-deactivated",
+      "provider": "archon",
+      "did": "did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77",
+      "query": "",
+      "status": 410,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://w3id.org/security/suites/ed25519-2020/v1\"],\"id\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"controller\":[\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\"],\"verificationMethod\":[{\"id\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77#key-1\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"publicKeyMultibase\":\"z6Mkv8yHotFaus7YDaXiJxPbArWskSx8QmSmySApHRu2hycT\"}],\"authentication\":[\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77#key-1\"]},\"didResolutionMetadata\":{\"driverDuration\":1690,\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:04:33Z\",\"did\":{\"didString\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"methodSpecificId\":\"testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"method\":\"cheqd\"},\"pattern\":\"^(did:cheqd:.+)$\",\"driverUrl\":\"http://cheqd-did-driver:8080/1.0/identifiers/$1\",\"duration\":1690},\"didDocumentMetadata\":{\"created\":\"2025-03-24T09:23:28Z\",\"updated\":\"2026-03-27T13:36:04Z\",\"deactivated\":true,\"versionId\":\"ca538b82-81f4-4a7e-967e-d842bff46d61\",\"previousVersionId\":\"c131b53c-519e-4d5f-a3fa-e75a59c44d85\"}}"
+    },
+    {
+      "name": "archon-didUrl",
+      "provider": "archon",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1",
+      "query": "",
+      "status": 406,
+      "contentType": "",
+      "body": "Not acceptable media types [application/did-resolution]"
+    },
+    {
+      "name": "archon-gatekeeper-notFound",
+      "provider": "archon",
+      "did": "did:cid:bagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowca",
+      "query": "",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": "{\"didResolutionMetadata\":{\"error\":\"notFound\"},\"didDocument\":{},\"didDocumentMetadata\":{}}"
+    },
+    {
+      "name": "archon-gatekeeper-invalidDid",
+      "provider": "archon",
+      "did": "did:cid:bagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcb",
+      "query": "",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "body": "{\"didResolutionMetadata\":{\"error\":\"invalidDid\"},\"didDocument\":{},\"didDocumentMetadata\":{}}"
+    },
+    {
+      "name": "godiddy-valid",
+      "provider": "godiddy",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff",
+      "query": "",
+      "status": 200,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://w3id.org/security/suites/ed25519-2020/v1\"],\"id\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"controller\":[\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\"],\"verificationMethod\":[{\"id\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"publicKeyMultibase\":\"z6Mkqzp1RJgAk4z7j8ZaTKSpAkxUVWpi98bwB6G3Hby1epq8\"}],\"authentication\":[\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\"]},\"didResolutionMetadata\":{\"driverDuration\":301,\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:06:03Z\",\"did\":{\"didString\":\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"methodSpecificId\":\"mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"method\":\"cheqd\"},\"pattern\":\"^(did:cheqd:.+)$\",\"driverUrl\":\"https://resolver.cheqd.net/1.0/identifiers/$1\",\"duration\":302},\"didDocumentMetadata\":{\"created\":\"2025-09-23T08:23:56Z\",\"versionId\":\"249fdf8a-4199-40b1-aa1f-e3222002231d\"}}"
+    },
+    {
+      "name": "godiddy-notFound",
+      "provider": "godiddy",
+      "did": "did:cheqd:mainnet:00000000-0000-4000-8000-000000000000",
+      "query": "",
+      "status": 404,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":null,\"didResolutionMetadata\":{\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:06:10Z\",\"did\":{\"didString\":\"did:cheqd:mainnet:00000000-0000-4000-8000-000000000000\",\"methodSpecificId\":\"00000000-0000-4000-8000-000000000000\",\"method\":\"cheqd\"},\"error\":{\"type\":\"NOT_FOUND\",\"title\":\"The DID or DID document was not found.\"}},\"didDocumentMetadata\":{}}"
+    },
+    {
+      "name": "godiddy-deactivated",
+      "provider": "godiddy",
+      "did": "did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77",
+      "query": "",
+      "status": 410,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://w3id.org/security/suites/ed25519-2020/v1\"],\"id\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"controller\":[\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\"],\"verificationMethod\":[{\"id\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77#key-1\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"publicKeyMultibase\":\"z6Mkv8yHotFaus7YDaXiJxPbArWskSx8QmSmySApHRu2hycT\"}],\"authentication\":[\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77#key-1\"]},\"didResolutionMetadata\":{\"driverDuration\":502,\"contentType\":\"application/did\",\"retrieved\":\"2026-12-11T01:06:41Z\",\"did\":{\"didString\":\"did:cheqd:testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"methodSpecificId\":\"testnet:4fb1cf4e-55bc-41d7-916a-14fad0c5ed77\",\"method\":\"cheqd\"},\"pattern\":\"^(did:cheqd:.+)$\",\"driverUrl\":\"https://resolver.cheqd.net/1.0/identifiers/$1\",\"duration\":503},\"didDocumentMetadata\":{\"created\":\"2025-03-24T09:23:28Z\",\"updated\":\"2026-03-27T13:36:04Z\",\"deactivated\":true,\"versionId\":\"ca538b82-81f4-4a7e-967e-d842bff46d61\",\"previousVersionId\":\"c131b53c-519e-4d5f-a3fa-e75a59c44d85\"}}"
+    },
+    {
+      "name": "godiddy-badVersionTime",
+      "provider": "godiddy",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff",
+      "query": "versionTime=not-a-datetime",
+      "status": 500,
+      "contentType": "application/did-resolution;charset=utf-8",
+      "body": "{\"didDocument\":null,\"didResolutionMetadata\":{\"error\":{\"type\":\"INTERNAL_ERROR\",\"title\":\"An internal error has occurred.\",\"detail\":\"Resolve problem for did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff: Invalid date/time format: not-a-datetime\"}},\"didDocumentMetadata\":{}}"
+    },
+    {
+      "name": "godiddy-bogusVersionId",
+      "provider": "godiddy",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff",
+      "query": "versionId=999999",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"timestamp\":1796951190869,\"path\":\"/1.0.0/universal-resolver/identifiers/did%3Acheqd%3Amainnet%3A8c5ed308-8695-41fe-9750-4c5b2a714cff\",\"status\":403,\"error\":\"Forbidden\",\"requestId\":\"4a614dbd\",\"message\":\"You have reached the limits of your free Godiddy account. Too many Universal Resolver requests. Only 10 requests are allowed per 1800 seconds. Remove this limit by signing up for Godiddy at https://godiddy.com/pricing.\"}"
+    },
+    {
+      "name": "godiddy-didUrl",
+      "provider": "godiddy",
+      "did": "did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1",
+      "query": "",
+      "status": 500,
+      "contentType": "application/did-url-dereferencing;charset=utf-8",
+      "body": "{\"content\":null,\"dereferencingMetadata\":{\"error\":{\"type\":\"INTERNAL_ERROR\",\"title\":\"An internal error has occurred.\",\"detail\":\"Driver cannot retrieve dereference result for did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff from https://resolver.cheqd.net/1.0/identifiers/did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff: Invalid HTTP body: {\\n  \\\"@context\\\": [\\n    \\\"https://www.w3.org/ns/did/v1\\\",\\n    \\\"https://w3id.org/security/suites/ed25519-2020/v1\\\"\\n  ],\\n  \\\"id\\\": \\\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\\\",\\n  \\\"controller\\\": [\\n    \\\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\\\"\\n  ],\\n  \\\"verificationMethod\\\": [\\n    {\\n      \\\"id\\\": \\\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\\\",\\n      \\\"type\\\": \\\"Ed25519VerificationKey2020\\\",\\n      \\\"controller\\\": \\\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff\\\",\\n      \\\"publicKeyMultibase\\\": \\\"z6Mkqzp1RJgAk4z7j8ZaTKSpAkxUVWpi98bwB6G3Hby1epq8\\\"\\n    }\\n  ],\\n  \\\"authentication\\\": [\\n    \\\"did:cheqd:mainnet:8c5ed308-8695-41fe-9750-4c5b2a714cff#key-1\\\"\\n  ]\\n}\\n\"}},\"contentMetadata\":{}}"
+    },
+    {
+      "name": "oyd-valid",
+      "provider": "oyd",
+      "did": "did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh",
+      "query": "",
+      "status": 200,
+      "contentType": "application/ld+json; charset=utf-8",
+      "body": "{\"didResolutionMetadata\":{},\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://w3id.org/security/suites/ed25519-2020/v1\"],\"id\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"verificationMethod\":[{\"id\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh#key-doc\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"publicKeyMultibase\":\"z6MusYB5iT5krCHYsZ76EzBaTdRwGKsaBhMcSbrXaPJgkuRQ\"},{\"id\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh#key-rev\",\"type\":\"Ed25519VerificationKey2020\",\"controller\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"publicKeyMultibase\":\"z6Mv7EYihbAat6Wq7GsjNsjcxt58dZT8fmsRjQGTkYamYrjB\"}],\"service\":[{\"id\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh#payload\",\"type\":\"Custom\",\"serviceEndpoint\":\"https://oydid.ownyourdata.eu\",\"payload\":{\"simple\":\"example\"}}]},\"didDocumentMetadata\":{\"keys\":[{\"kid\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh#key-doc\",\"kms\":\"local\",\"type\":\"Ed25519\",\"publicKeyHex\":\"ed200e5ecc2b637e229fc0a49cbef937ff8ce568d238f71c6c9e6391564cdb7d7e9f\"},{\"kid\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh#key-rev\",\"kms\":\"local\",\"type\":\"Ed25519\",\"publicKeyHex\":\"ed20d9de6cfd4bb1c24442db33ac6aa17c4d80d40e1fc483279ef321ccffd57151ea\"}],\"registry\":\"https://oydid.ownyourdata.eu\",\"log_hash\":\"zQmVwMvovLy5KNYHHVHQ1wv8J7y9L6UPE8eyU4tzypFWtYe\",\"log\":[{\"ts\":1641224736,\"op\":2,\"doc\":\"zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"sig\":\"z3Kb5qeReCqr3ftxpf2i5UypUwrzrVkyspMtaDcb6e9YdHVSptcAFgvwbgk3qWqspTcGiKDYKXZZh8g6XyM2WPmNp\",\"previous\":[]},{\"ts\":1641224736,\"op\":0,\"doc\":\"zQmT8SG7a238bF7wdV7LdrEAQpimqhKGor7CQsjtCYdZdTS\",\"sig\":\"z63hu8LseptBrvB2kEDwhPP35sBj7JDDJsEDW85cjRkrjjac9ZV3HxPW9NVKewHcQYwrVLVsnDCcm1RjbEARE5rJU\",\"previous\":[]}],\"document_log_id\":0,\"termination_log_id\":1,\"canonicalId\":\"did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"versionId\":\"zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh\",\"created\":\"2022-01-03T15:45:36Z\"}}"
+    },
+    {
+      "name": "oyd-notFound",
+      "provider": "oyd",
+      "did": "did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kj",
+      "query": "",
+      "status": 404,
+      "contentType": "application/json; charset=utf-8",
+      "body": "{\"error\":\"not found\"}"
+    },
+    {
+      "name": "oyd-invalid",
+      "provider": "oyd",
+      "did": "not-a-did",
+      "query": "",
+      "status": 404,
+      "contentType": "application/json; charset=utf-8",
+      "body": "{\"error\":\"not found\"}"
+    },
+    {
+      "name": "goplausible-valid",
+      "provider": "goplausible",
+      "did": "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I",
+      "query": "",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"@context\":[\"https://w3id.org/did-resolution/v1\"],\"didDocument\":{\"@context\":[\"https://www.w3.org/ns/did/v1\",\"https://www.w3.org/ns/cid/v1\"],\"id\":\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I\",\"verificationMethod\":[{\"id\":\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#auth\",\"type\":\"Multikey\",\"controller\":\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I\",\"publicKeyMultibase\":\"z6MknUDLSoZWEQetKFkHNSwMZUbyzhB7ssXP3DbQC3TU3oJn\"}],\"authentication\":[\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#auth\"],\"assertionMethod\":[\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#auth\"],\"capabilityInvocation\":[\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#auth\"],\"capabilityDelegation\":[\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#auth\"],\"service\":[{\"id\":\"did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I#node\",\"type\":\"AlgorandNode\",\"serviceEndpoint\":\"https://mainnet-api.algonode.cloud/v2/accounts/UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I\"}]},\"didDocumentMetadata\":{\"created\":\"2026-12-11T01:03:51Z\",\"updated\":\"2026-12-11T01:03:51Z\",\"deactivated\":false,\"method\":{\"type\":\"ACCOUNT\",\"blockchain\":\"Algorand\",\"network\":\"mainnet\"}},\"didResolutionMetadata\":{\"contentType\":\"application/did+ld+json\"},\"message\":\"GoPlausible MAINNET: DID resolution for did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I!\"}"
+    },
+    {
+      "name": "goplausible-notFound",
+      "provider": "goplausible",
+      "did": "did:algo:mainnet:app:1:0000000000000000000000000000000000000000000000000000000000000000",
+      "query": "",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"@context\":[\"https://w3id.org/did-resolution/v1\"],\"didDocument\":null,\"didDocumentMetadata\":{},\"didResolutionMetadata\":{\"error\":{\"type\":\"https://www.w3.org/ns/did#INVALID_DID\",\"title\":\"Invalid DID\",\"detail\":\"An app DID ends in the application's decimal id.\"}},\"message\":\"GoPlausible MAINNET: DID resolution for did:algo:mainnet:app:1:0000000000000000000000000000000000000000000000000000000000000000 failed.\"}"
+    },
+    {
+      "name": "goplausible-invalid",
+      "provider": "goplausible",
+      "did": "not-a-did",
+      "query": "",
+      "status": 502,
+      "contentType": "application/json",
+      "body": "{\"error\":\"DID resolution failed.\",\"code\":\"upstream_failed\",\"requestId\":\"a6809283df4a247a\"}"
+    }
+  ]
+}

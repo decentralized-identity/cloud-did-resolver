@@ -36,6 +36,7 @@ import {
   type OutboundReport,
 } from "../../src/outbound-canaries";
 import { recordStatusTransitions, runRollups, type StatusMap } from "./rollup";
+import { CONTRACT_HOUR_UTC, runContractChecks } from "./contracts";
 
 interface ProbeEnv extends DriverBindings {
   GODIDDY_RESOLVER: string;
@@ -369,6 +370,9 @@ export async function probeOne(
       const r = await fetchUpstream(
         canary.did,
         upstreamBase(canary.step, env, canary.did),
+        undefined,
+        undefined,
+        canary.step,
       );
       if (r.ok) return "ok";
       return r.failure.error === "rateLimited" ? "rateLimited" : null;
@@ -618,8 +622,22 @@ export default {
     // Housekeeping once an hour, off the round path: raw-log pruning and the
     // durable stats rollups (hourly provider stats, daily method stats),
     // cursor-driven so missed ticks self-heal and history backfills itself.
-    if (new Date(ctrl.scheduledTime).getUTCMinutes() === 0) {
+    const scheduled = new Date(ctrl.scheduledTime);
+    if (scheduled.getUTCMinutes() === 0) {
       ctx.waitUntil(prune(env));
+      // Daily: confirm or withdraw each upstream option capability (G7).
+      if (scheduled.getUTCHours() === CONTRACT_HOUR_UTC) {
+        ctx.waitUntil(
+          runContractChecks(env).catch((err) =>
+            console.error(
+              JSON.stringify({
+                event: "probe.contract_error",
+                error: String(err),
+              }),
+            ),
+          ),
+        );
+      }
       if (env.DB) {
         const db = env.DB;
         ctx.waitUntil(

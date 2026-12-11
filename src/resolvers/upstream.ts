@@ -38,8 +38,27 @@ const CANONICAL_CODES: Record<string, string> = {
   internalerror: "internalError",
   invalidoptions: "invalidOptions",
   invalidpublickey: "invalidPublicKey",
+  invalidpublickeylength: "invalidPublicKeyLength",
+  invalidpublickeytype: "invalidPublicKeyType",
+  unsupportedpublickeytype: "unsupportedPublicKeyType",
   deactivated: "deactivated",
 };
+
+/**
+ * Guarantee G5 of Phase 1 step 0 (owner decision, 2026-12-11): an upstream's
+ * error counts as an answer only when it is one of the registered codes
+ * above. Anything else — `internalServerError`, `unknownError`, a bare
+ * "not supported" — says nothing about the DID, so it becomes the transport
+ * failure `upstreamError`, with the upstream's own code kept as
+ * `upstreamCode` for diagnosis.
+ */
+const REGISTERED_UPSTREAM_CODES: ReadonlySet<string> = new Set(
+  Object.values(CANONICAL_CODES),
+);
+
+/** Godiddy answers its free-tier limit with HTTP 403 (seen 2026-12-11), not 429. */
+const GODIDDY_QUOTA_TEXT =
+  /limits of your free Godiddy account|Too many Universal Resolver requests/i;
 
 function canonicalCode(code: string): string {
   const fragment = code.includes("#")
@@ -94,6 +113,8 @@ export async function fetchUpstream(
   base: string,
   token?: string,
   signal?: AbortSignal,
+  /** The routing step being asked, for its error profile (G5). */
+  provider?: string,
 ): Promise<UpstreamResult> {
   if (!base) return { ok: false, failure: { error: "notConfigured" } };
   const url = `${base.replace(/\/+$/, "")}/${encodeURIComponent(did)}`;
@@ -164,9 +185,31 @@ export async function fetchUpstream(
           ? (body as unknown as DIDResolutionResult["didDocument"])
           : null;
 
-    const error = normalizeUpstreamError(body.didResolutionMetadata?.error);
+    if (
+      res.status === 403 &&
+      provider === "godiddy" &&
+      GODIDDY_QUOTA_TEXT.test(
+        typeof body["message"] === "string" ? body["message"] : "",
+      )
+    ) {
+      return { ok: false, failure: { error: "rateLimited", status: 403 } };
+    }
+
+    const upstreamCode = normalizeUpstreamError(
+      body.didResolutionMetadata?.error,
+    );
+    const error =
+      upstreamCode && !REGISTERED_UPSTREAM_CODES.has(upstreamCode)
+        ? "upstreamError"
+        : upstreamCode;
     const resolutionMetadata = body.didResolutionMetadata
-      ? { ...body.didResolutionMetadata, ...(error ? { error } : {}) }
+      ? {
+          ...body.didResolutionMetadata,
+          ...(error ? { error } : {}),
+          ...(error === "upstreamError" && upstreamCode !== error
+            ? { upstreamCode }
+            : {}),
+        }
       : undefined;
     const expectedId = parse(did)?.did;
     if (

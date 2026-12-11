@@ -31,8 +31,9 @@
  *
  * Representation-only differences (`@context`, property order, whether a
  * relationship embeds its method or references it, extra non-core metadata)
- * are not mismatches. A core mismatch is served conservatively from the
- * vetted upstream and logged with both documents for adjudication.
+ * are not mismatches. Which side a core mismatch serves is decided in
+ * src/resolvers/adjudications.ts (guarantee G4, 2026-12-11); every mismatch is
+ * logged with both documents for adjudication.
  *
  * Comparison is intentionally value-based per key-material field; a provider
  * expressing the same key in a different (non-normalized) encoding reads as a
@@ -48,7 +49,7 @@ export interface VerificationMeta {
   status: VerificationStatus;
   /** Analytics tag of the verifying upstream (e.g. `godiddy`). */
   provider?: string;
-  /** mismatch: `coreMismatch`; unverified: `upstreamUnavailable` | `upstreamRateLimited` | `upstreamUnsupported` | `unverifiableMaterial` | `upstream:<error>`. */
+  /** mismatch: `coreMismatch` | `deactivationConflict` | `adjudicated:<id>` (src/resolvers/adjudications.ts); unverified: `upstreamUnavailable` | `upstreamRateLimited` | `upstreamUnsupported` | `upstreamLacksOption` | `differentVersions` | `unverifiableMaterial` | `upstream:<error>`. */
   reason?: string;
 }
 

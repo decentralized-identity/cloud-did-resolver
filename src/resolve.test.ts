@@ -55,7 +55,8 @@ it("canonicalizes upstream problem-details error casing to DIF camelCase", async
     ["METHOD_NOT_SUPPORTED", "methodNotSupported"],
     ["https://w3id.org/security#NOT_FOUND", "notFound"],
     ["INVALID_DID", "invalidDid"],
-    ["someVendorSpecificCode", "someVendorSpecificCode"], // unknown → verbatim
+    // Unregistered codes say nothing about the DID: transport (G5, 2026-12-11).
+    ["someVendorSpecificCode", "upstreamError"],
   ] as const) {
     vi.stubGlobal(
       "fetch",
@@ -487,15 +488,20 @@ it("moves down providers behind healthy fallbacks without deleting them", () => 
 
 // ── Probation double-check (guarantee mechanism for new drivers) ────────────
 
-function fakeDriver(method: string, doc: Record<string, unknown> | null) {
+function fakeDriver(
+  method: string,
+  doc: Record<string, unknown> | null,
+  documentMetadata: Record<string, unknown> = {},
+) {
   return {
     fetch: async () =>
       Response.json({
         protocol: 1,
         result: {
-          didResolutionMetadata: doc ? {} : { error: "notFound" },
+          didResolutionMetadata:
+            doc || documentMetadata.deactivated ? {} : { error: "notFound" },
           didDocument: doc,
-          didDocumentMetadata: {},
+          didDocumentMetadata: documentMetadata,
         },
         driver: {
           method,
@@ -545,7 +551,7 @@ describe("probation verification", () => {
     });
   });
 
-  it("serves the upstream conservatively on a core mismatch and logs evidence", async () => {
+  it("serves ThisDID's own answer on a core mismatch, marked and logged (G4)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -562,9 +568,14 @@ describe("probation verification", () => {
       DRIVER_WEBVH: fakeDriver("webvh", doc("zLocalKey")),
     } as Env;
     const result = await resolveDid(DID, probationEnv, { onMismatch });
-    expect(result.didResolutionMetadata.provider).toBe("godiddy");
-    expect(result.didResolutionMetadata.route).toBe("upstream");
-    expect(result.didResolutionMetadata.verification?.status).toBe("mismatch");
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.route).toBe("local");
+    expect(result.didDocument).toEqual(doc("zLocalKey"));
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "mismatch",
+      provider: "godiddy",
+      reason: "coreMismatch",
+    });
     expect(onMismatch).toHaveBeenCalledOnce();
     expect(onMismatch.mock.calls[0][0]).toMatchObject({
       did: DID,
@@ -574,7 +585,7 @@ describe("probation verification", () => {
     });
   });
 
-  it("treats an authoritative deactivation as a probation conflict", async () => {
+  it("serves the deactivated side of a deactivation conflict (upstream deactivated)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -596,12 +607,169 @@ describe("probation verification", () => {
     const result = await resolveDid(DID, probationEnv, { onMismatch });
     expect(result.didDocument).toBeNull();
     expect(result.didDocumentMetadata.deactivated).toBe(true);
+    expect(result.didResolutionMetadata.provider).toBe("godiddy");
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "mismatch",
       provider: "godiddy",
-      reason: "coreMismatch",
+      reason: "deactivationConflict",
     });
     expect(onMismatch).toHaveBeenCalledOnce();
+  });
+
+  it("serves the deactivated side of a deactivation conflict (local deactivated)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didResolutionMetadata: {},
+          didDocument: doc("zKey"),
+          didDocumentMetadata: {},
+        }),
+      ),
+    );
+    const onMismatch = vi.fn();
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver("webvh", null, { deactivated: true }),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv, { onMismatch });
+    expect(result.didDocument).toBeNull();
+    expect(result.didDocumentMetadata.deactivated).toBe(true);
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "mismatch",
+      provider: "godiddy",
+      reason: "deactivationConflict",
+    });
+    expect(onMismatch).toHaveBeenCalledOnce();
+  });
+
+  const withFiles = (endpoint: string, key = "zKey") => ({
+    ...doc(key),
+    service: [
+      { id: `${DID}#files`, type: "relativeRef", serviceEndpoint: endpoint },
+    ],
+  });
+
+  it("serves the side the did:webvh spec supports on an adjudicated divergence, still counted as a mismatch", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didResolutionMetadata: {},
+          // Godiddy's form: relative id, no trailing slash.
+          didDocument: {
+            ...doc("zKey"),
+            service: [
+              {
+                id: "#files",
+                type: "relativeRef",
+                serviceEndpoint: "https://probation.example/demo",
+              },
+            ],
+          },
+          didDocumentMetadata: {},
+        }),
+      ),
+    );
+    const onMismatch = vi.fn();
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver(
+        "webvh",
+        withFiles("https://probation.example/demo/"),
+      ),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv, { onMismatch });
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "mismatch",
+      provider: "godiddy",
+      reason: "adjudicated:webvh-files-trailing-slash",
+    });
+    expect(onMismatch.mock.calls[0][0].reason).toBe(
+      "adjudicated:webvh-files-trailing-slash",
+    );
+  });
+
+  it("does not adjudicate when anything besides the known divergence differs", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didResolutionMetadata: {},
+          didDocument: withFiles("https://probation.example/demo", "zOther"),
+          didDocumentMetadata: {},
+        }),
+      ),
+    );
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver(
+        "webvh",
+        withFiles("https://probation.example/demo/"),
+      ),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv);
+    expect(result.didResolutionMetadata.verification?.reason).toBe(
+      "coreMismatch",
+    );
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+  });
+
+  it("marks different versions unverified, not a mismatch (G3)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didResolutionMetadata: {},
+          didDocument: doc("zNewerKey"),
+          didDocumentMetadata: { versionId: "5-QmNewer" },
+        }),
+      ),
+    );
+    const onMismatch = vi.fn();
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver("webvh", doc("zKey"), {
+        versionId: "4-QmOlder",
+      }),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv, { onMismatch });
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "unverified",
+      provider: "godiddy",
+      reason: "differentVersions",
+    });
+    expect(onMismatch).not.toHaveBeenCalled();
+  });
+
+  it("never excuses a deactivation conflict as different versions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            didResolutionMetadata: {},
+            didDocument: null,
+            didDocumentMetadata: { deactivated: true, versionId: "5-QmGone" },
+          },
+          { status: 410 },
+        ),
+      ),
+    );
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver("webvh", doc("zKey"), {
+        versionId: "4-QmOlder",
+      }),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv);
+    expect(result.didDocumentMetadata.deactivated).toBe(true);
+    expect(result.didResolutionMetadata.verification?.reason).toBe(
+      "deactivationConflict",
+    );
   });
 
   it("serves the edge result unbadged when the upstream is unavailable", async () => {

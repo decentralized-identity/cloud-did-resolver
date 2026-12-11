@@ -435,10 +435,27 @@ available:
 - **Core match** → the ThisDID result is served, stamped
   `didResolutionMetadata.verification: { status: "match", provider }` and shown in the UI as a
   bold green **Double-checked by <Provider>** badge (and in the analytics live feed).
-- **Core mismatch** (both sides resolved, documents disagree) → the upstream's answer is served
-  conservatively, and the disagreement is logged **with both documents** to the D1
-  `verification_mismatches` table
-  ([`migrations/0003_verification.sql`](migrations/0003_verification.sql)) for adjudication.
+- **Core mismatch** (both sides resolved, documents disagree) → stamped `status: "mismatch"` and
+  logged **with both documents** to the D1 `verification_mismatches` table
+  ([`migrations/0003_verification.sql`](migrations/0003_verification.sql)) for adjudication. Which
+  side is served is decided in
+  [`src/resolvers/adjudications.ts`](src/resolvers/adjudications.ts) (since 2026-12-11):
+  - when the two disagree about deactivation, the deactivated answer, whichever side gave it
+    (reason `deactivationConflict`): trusting keys of a DID that may be deactivated is the costlier
+    mistake;
+  - when the disagreement is one the method's normative text decides, the side it supports (reason
+    `adjudicated:<id>`). The first entry is did:webvh's implicit `#files` endpoint, which keeps its
+    trailing slash ([did:webvh v1.0, DID URL Resolution](https://identity.foundation/didwebvh/v1.0/#did-url-resolution));
+  - otherwise ThisDID's own driver answer (reason `coreMismatch`), shown in the UI as a mismatch
+    naming the upstream. Until 2026-12-11 the upstream's answer was served; the mismatch log showed
+    that rule serving the side the specification does not support.
+
+  Every case stays counted as a mismatch, so match and mismatch counts, and the directory scores
+  built on them, are the same whichever side is served.
+
+- **Different versions** — both sides report a `versionId` and they differ → the two answered
+  different questions: the ThisDID result is served, `status: "unverified"`, reason
+  `differentVersions`. A deactivation disagreement is never excused this way.
 - **Upstream cannot answer** — transport failure, throttled quota (`upstreamRateLimited`),
   unsupported method, or a failed resolution (e.g. `notFound`) → the ThisDID result is served
   unbadged (`status: "unverified"`, reason recorded). A verifier with no answer has no opinion

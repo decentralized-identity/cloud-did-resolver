@@ -17,6 +17,12 @@ import {
 import { didMethod, isDidOrDidUrl } from "./did-syntax";
 import { checkOutbound } from "./outbound-health";
 import { getHealth } from "./routing/health";
+import {
+  capabilityKey,
+  getCapabilities,
+  upstreamHonours,
+  UPSTREAM_OPTION_CAPABILITIES,
+} from "./resolvers/capabilities";
 import { providerTag, type Step } from "./resolvers/registry";
 import { renderDashboard } from "./dashboard";
 import { handleMcp } from "./mcp";
@@ -339,6 +345,7 @@ app.get("/docs", (c) =>
 app.use("/status", cors());
 app.get("/status", async (c) => {
   const snap = await getHealth(c.env);
+  const capabilities = await getCapabilities(c.env);
   let last24h: Record<string, unknown>[] | null = null;
   try {
     if (c.env.DB) {
@@ -366,6 +373,26 @@ app.get("/status", async (c) => {
       : null,
     last24h,
     configured: !!snap,
+    // Upstream option capabilities and their daily contract checks (G7):
+    // a capability is used only while its check is confirmed and fresh.
+    capabilities: UPSTREAM_OPTION_CAPABILITIES.map((cap) => {
+      const check =
+        capabilities?.checks[capabilityKey(cap.step, cap.method, cap.option)];
+      return {
+        provider: providerTag(cap.step),
+        method: cap.method,
+        option: cap.option,
+        evidence: cap.evidence,
+        check: check ?? null,
+        usable: upstreamHonours(
+          cap.step,
+          cap.method,
+          [cap.option],
+          capabilities,
+          Date.now(),
+        ),
+      };
+    }),
   });
 });
 

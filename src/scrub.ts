@@ -16,17 +16,34 @@ export function scrubAlchemy(value: string): string {
   return at === -1 ? value : value.slice(0, at + ALCHEMY_HOST.length);
 }
 
-export function scrubAlchemyDeep<T>(value: T, seen = new WeakSet<object>()): T {
+/**
+ * Deep copy with every string scrubbed. Only a true cycle (an object that
+ * contains itself) is cut, as "[Circular]". An object reached twice through
+ * different paths is copied each time, as JSON serialization would: until
+ * 2026-12-11 a single "seen" set cut those too, so the did:near driver, whose
+ * `authentication` and `assertionMethod` share one array, returned
+ * `"assertionMethod": "[Circular]"` (every did:near probation mismatch).
+ */
+export function scrubAlchemyDeep<T>(
+  value: T,
+  ancestors = new WeakSet<object>(),
+): T {
   if (typeof value === "string") return scrubAlchemy(value) as unknown as T;
   if (!value || typeof value !== "object") return value;
-  if (seen.has(value)) return "[Circular]" as unknown as T;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    return value.map((item) => scrubAlchemyDeep(item, seen)) as unknown as T;
+  if (ancestors.has(value)) return "[Circular]" as unknown as T;
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) =>
+        scrubAlchemyDeep(item, ancestors),
+      ) as unknown as T;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[scrubAlchemy(key)] = scrubAlchemyDeep(item, ancestors);
+    }
+    return out as T;
+  } finally {
+    ancestors.delete(value);
   }
-  const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) {
-    out[scrubAlchemy(key)] = scrubAlchemyDeep(item, seen);
-  }
-  return out as T;
 }

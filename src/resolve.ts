@@ -23,6 +23,11 @@ import {
   type VerificationMeta,
 } from "./resolvers/verify";
 import { getHealth, type HealthSnapshot } from "./routing/health";
+import { decideMismatch } from "./resolvers/adjudications";
+import {
+  upstreamHonours,
+  type CapabilitySnapshot,
+} from "./resolvers/capabilities";
 import { scrubAlchemyDeep } from "./scrub";
 import type { Env, ThisDidResolution } from "./types";
 
@@ -114,6 +119,7 @@ async function runStep(
       upstreamBase(step, env, method),
       token,
       signal,
+      step,
     );
     return upstream.ok
       ? { step, result: upstream.result }
@@ -309,14 +315,80 @@ function finalizeFailure(
 }
 
 /**
+ * Whether the two sides answered different versions: both report a
+ * didDocumentMetadata.versionId and the values differ (guarantee G3).
+ */
+export function differentVersions(
+  local: DIDResolutionResult,
+  upstream: DIDResolutionResult,
+): boolean {
+  const a = local.didDocumentMetadata?.versionId;
+  const b = upstream.didDocumentMetadata?.versionId;
+  const present = (v: unknown) =>
+    typeof v === "string" || typeof v === "number";
+  return present(a) && present(b) && String(a) !== String(b);
+}
+
+/**
+ * The probation verifier for a request (guarantees G2 and G3): an upstream
+ * that resolves the method, is not tripped `down`, and — when the request
+ * carries options — is confirmed to honour every one of them. Without a
+ * verifier, the reason the result goes unverified.
+ */
+export function pickVerifier(
+  chain: readonly Step[],
+  method: string,
+  options: readonly string[],
+  health: HealthSnapshot | null,
+  capabilities: CapabilitySnapshot | null,
+  now: number,
+): { verifier?: Step; skipped?: VerificationMeta } {
+  const speaks = chain.filter(
+    (s): s is Exclude<Step, "local"> =>
+      s !== "local" && upstreamSupports(s, method),
+  );
+  const capable = speaks.filter((s) =>
+    upstreamHonours(s, method, options, capabilities, now),
+  );
+  const healthy = capable.find((s) => health?.providers[s]?.status !== "down");
+  if (healthy) return { verifier: healthy };
+  if (capable[0]) {
+    return {
+      skipped: {
+        status: "unverified",
+        provider: providerTag(capable[0]),
+        reason: "upstreamUnavailable",
+      },
+    };
+  }
+  if (speaks[0]) {
+    return {
+      skipped: {
+        status: "unverified",
+        provider: providerTag(speaks[0]),
+        reason: "upstreamLacksOption",
+      },
+    };
+  }
+  return { skipped: { status: "unverified", reason: "upstreamUnsupported" } };
+}
+
+/**
  * Probation path: run the local driver and one redundant upstream in parallel
- * and compare security cores. Match → local result, badged. Core mismatch
- * (both sides resolved, documents disagree) → the upstream's answer is served
- * conservatively and the disagreement is logged with both documents. Any
- * upstream failure — transport, unsupported method, or a failed resolution —
- * means the verifier has no opinion: the local result is served unbadged
- * (`unverified`, reason recorded). The guarantee never becomes a new point of
- * failure and never counts an unanswerable upstream as a disagreement.
+ * and compare security cores.
+ * - Match → the local result, badged.
+ * - Different versions on the two sides (both report a versionId) → they
+ *   answered different questions: `unverified`, reason `differentVersions`
+ *   (guarantee G3). A deactivation conflict is never excused this way.
+ * - Core mismatch → decideMismatch (guarantee G4, src/resolvers/adjudications.ts):
+ *   the deactivated side on a deactivation conflict, the winner of an
+ *   adjudicated divergence, otherwise ThisDID's own answer. Always marked
+ *   `mismatch` and logged with both documents.
+ * - Any upstream failure — transport, unsupported method, or a failed
+ *   resolution — means the verifier has no opinion: the local result is served
+ *   unbadged (`unverified`, reason recorded).
+ * The guarantee never becomes a new point of failure (G8) and never counts an
+ * unanswerable upstream as a disagreement.
  */
 async function resolveWithVerification(
   did: string,
@@ -335,6 +407,19 @@ async function resolveWithVerification(
   ctx.attempts.push(local, upstream);
 
   if (local.result && upstream.result) {
+    const deactivationConflict =
+      (local.result.didDocumentMetadata?.deactivated === true) !==
+      (upstream.result.didDocumentMetadata?.deactivated === true);
+    if (
+      !deactivationConflict &&
+      differentVersions(local.result, upstream.result)
+    ) {
+      return finalize(local, ctx, {
+        status: "unverified",
+        provider,
+        reason: "differentVersions",
+      });
+    }
     const verdict = compareCores(local.result, upstream.result);
     if (verdict === "match") {
       return finalize(local, ctx, { status: "match", provider });
@@ -349,18 +434,19 @@ async function resolveWithVerification(
         reason: "unverifiableMaterial",
       });
     }
+    const decision = decideMismatch(ctx.method, local.result, upstream.result);
     hooks?.onMismatch?.({
       did,
       method: ctx.method,
       provider,
-      reason: "coreMismatch",
+      reason: decision.reason,
       localDocument: scrubAlchemyDeep(local.result.didDocument),
       upstreamDocument: scrubAlchemyDeep(upstream.result.didDocument),
     });
-    return finalize(upstream, ctx, {
+    return finalize(decision.serve === "local" ? local : upstream, ctx, {
       status: "mismatch",
       provider,
-      reason: "coreMismatch",
+      reason: decision.reason,
     });
   }
 
@@ -445,27 +531,11 @@ async function resolveDidInner(
     chain[0] === "local" &&
     !isVerificationExempt(method, trimmed)
   ) {
-    const healthyCapable = chain.find(
-      (s) =>
-        upstreamSupports(s, method) && health?.providers[s]?.status !== "down",
-    );
-    if (healthyCapable) {
-      return resolveWithVerification(
-        trimmed,
-        healthyCapable,
-        ctx,
-        chain,
-        hooks,
-      );
+    const pick = pickVerifier(chain, method, [], health, null, Date.now());
+    if (pick.verifier) {
+      return resolveWithVerification(trimmed, pick.verifier, ctx, chain, hooks);
     }
-    const anyCapable = chain.find((s) => upstreamSupports(s, method));
-    skippedVerification = anyCapable
-      ? {
-          status: "unverified",
-          provider: providerTag(anyCapable),
-          reason: "upstreamUnavailable",
-        }
-      : { status: "unverified", reason: "upstreamUnsupported" };
+    skippedVerification = pick.skipped;
   }
 
   for (const step of chain) {
