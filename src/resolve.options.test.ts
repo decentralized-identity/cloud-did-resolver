@@ -144,6 +144,56 @@ describe("resolution options (D20, D21)", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("sends did:iden3's state to ThisDID's driver only, and serves its notFound", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    // The official W3C suite's not-found case for did:iden3.
+    const IDEN3 =
+      "did:iden3:polygon:main:wpaFHwfPYjVnimeX1gSxvxonmQ1NG66AcAPPbDWn8";
+    const state =
+      "0000000000000000000000000000000000000000000000000000000000000001";
+    const bodies: Record<string, unknown>[] = [];
+    const iden3 = {
+      fetch: async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return Response.json({
+          protocol: 1,
+          result: {
+            didResolutionMetadata: { error: "notFound" },
+            didDocument: null,
+            didDocumentMetadata: {},
+          },
+          driver: {
+            method: "iden3",
+            packageName: "test",
+            packageVersion: "0",
+            durationMs: 1,
+          },
+        });
+      },
+    };
+    const env = { ...baseEnv, DRIVER_IDEN3: iden3 } as Env;
+    const result = await resolveDid(IDEN3, env, undefined, {
+      state: [state],
+    });
+    expect(result.didResolutionMetadata.error).toBe("notFound");
+    expect(bodies[0]).toMatchObject({ did: IDEN3, options: { state } });
+    // Neither Archon nor Godiddy is confirmed to honour state.
+    expect(result.didResolutionMetadata.chain).toBe("local");
+    expect(fetch).not.toHaveBeenCalled();
+
+    // The option is did:iden3's (and did:polygonid's) alone.
+    const key = recordingDriver("key", { id: "did:key:z6MkTest" });
+    const other = await resolveDid(
+      "did:key:z6MkTest",
+      { ...baseEnv, DRIVER_KEY: key.binding } as Env,
+      undefined,
+      { state: [state] },
+    );
+    expect(other.didResolutionMetadata.error).toBe("featureNotSupported");
+    expect(key.bodies).toHaveLength(0);
+  });
+
   it("answers featureNotSupported when no route can honour the option at present (fail-closed)", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

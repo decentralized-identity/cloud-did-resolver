@@ -698,20 +698,22 @@ as `application/problem+json`.
 **Resolution options** travel as query parameters, with the DID URL-encoded
 ([DID Resolution §9.1](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#bindings-https)):
 
-| Option            | Honoured by                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `versionId`       | ThisDID's did:webvh and did:ethr drivers; an upstream whose capability is confirmed (see `/status`) |
-| `versionTime`     | ThisDID's did:webvh, did:cid and did:ethr drivers; confirmed upstreams                              |
-| `versionNumber`   | did:webvh                                                                                           |
-| `versionSequence` | did:cid                                                                                             |
-| `noCache=true`    | ThisDID's own drivers, which keep no document cache; never an upstream                              |
+| Option            | Honoured by                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `versionId`       | ThisDID's did:webvh and did:ethr drivers; an upstream whose capability is confirmed (see `/status`)   |
+| `versionTime`     | ThisDID's did:webvh, did:cid and did:ethr drivers; confirmed upstreams                                |
+| `versionNumber`   | did:webvh                                                                                             |
+| `versionSequence` | did:cid                                                                                               |
+| `state`           | did:iden3 and did:polygonid: a committed identity state, 64 hex digits as the document's `info.state` |
+| `noCache=true`    | ThisDID's own drivers, which keep no document cache; never an upstream                                |
 
 A request carrying options goes only to routes that honour every one of them. ThisDID never answers
 a version request with the latest version. An option no route can honour for the method is
 `featureNotSupported` (501). An invalid one is `invalidOptions` (400); invalid means repeated,
 `versionId` together with `versionTime`, a `versionTime` other than exactly
-`YYYY-MM-DDThh:mm:ssZ`, or `accept` sent in the query rather than as the Accept header. Option errors
-are the client's, so they are not recorded in the analytics.
+`YYYY-MM-DDThh:mm:ssZ`, a did:iden3 `state` other than 64 hex digits, or `accept` sent in the query
+rather than as the Accept header. Option errors are the client's, so they are not recorded in the
+analytics.
 
 ```bash
 curl -H 'Accept: application/json' 'https://thisdid.com/1.0/identifiers/did%3Acid%3Abagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq?versionSequence=1'

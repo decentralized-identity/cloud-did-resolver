@@ -114,6 +114,14 @@ export function openApiSpec(origin: string) {
               schema: { type: "string" },
             },
             {
+              name: "state",
+              in: "query",
+              required: false,
+              description:
+                "did:iden3 and did:polygonid only: resolve at this committed identity state (the did:iden3 specification, Resolve 5.2). 64 hexadecimal digits, little-endian, written as the document's `info.state`, optionally prefixed `0x`. A state the State contract does not hold for the identity is `notFound`, unless it is the identity's genesis state.",
+              schema: { type: "string", pattern: "^(0x)?[0-9a-fA-F]{64}$" },
+            },
+            {
               name: "noCache",
               in: "query",
               required: false,

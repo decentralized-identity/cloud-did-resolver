@@ -16,6 +16,15 @@ JSON-RPC (`eth_call`), replacing the heavyweight js-sdk path. Sole dependency: `
 - **Encoding rules validated live before implementation**: IDs convert to uint256
   **little-endian** (big-endian reverts "Identity does not exist"); state/root hashes render as
   **little-endian hex**. Unpublished identities resolve with `published: false`, never an error.
+- **The `state` resolution option** (the [did:iden3 specification](https://github.com/iden3/did-iden3/blob/826431b0dd/did-iden3-method.md),
+  "Resolve" 5.2, as iden3's [reference driver](https://github.com/iden3/driver-did-iden3) implements
+  it): one `getStateInfoByIdAndState` call, the record checked to be the identity's, and a document
+  with `info` and no `global` part. The value is 64 hex digits, little-endian, written as the
+  document's `info.state` (an optional `0x` is accepted); anything else is `invalidOptions`. A state
+  the contract does not hold for the identity is `notFound`, unless it is the identity's own genesis
+  state, which need not be published and resolves `published: false`. The method's `gist` option
+  (5.3) is not implemented, and did:iden3 defines no `versionId` or `versionTime`: all three are
+  `featureNotSupported`, never the latest state.
 - The document carries a single keyless `Iden3StateInfo2023` verification method — exactly like
   the reference driver. (The mother Worker's probation comparator has a matching
   state-material extractor, so two documents with different states can never verify as a match.)
@@ -54,8 +63,9 @@ command line and never part of a URL.
 It prints the DIF resolution result as JSON on stdout and exits 0 when the
 DID resolved, 1 when the resolver reported an error
 (`didResolutionMetadata.error`), 2 on a usage or configuration error.
-`--version-id <id>` and `--version-time <iso>` are passed through as
-resolution options, `--compact` prints single-line JSON, `--help` prints the
+`--state <hex>` resolves at a committed identity state; `--version-id <id>` and
+`--version-time <iso>` are passed through as resolution options (did:iden3 defines neither, so
+they are answered `featureNotSupported`), `--compact` prints single-line JSON, `--help` prints the
 full reference. Host options are read from the environment, under the same names the ThisDID
 Worker uses, so one `.dev.vars` file drives both:
 

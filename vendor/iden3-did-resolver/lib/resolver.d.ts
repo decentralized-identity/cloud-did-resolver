@@ -25,6 +25,13 @@
  * no key material and no verification relationships, exactly like the
  * reference driver. Per-network RPC endpoints (e.g. Alchemy) are injected;
  * unconfigured networks fail closed.
+ *
+ * The `state` resolution option selects a committed identity state (the
+ * did:iden3 specification, "Resolve" 5.2, https://github.com/iden3/did-iden3,
+ * as iden3's reference driver implements it, iden3/driver-did-iden3 at
+ * 30ae48c623): one `getStateInfoByIdAndState(uint256,uint256)` call, the
+ * record checked to be this identity's (5.2.2), and a document with `info`
+ * and no `global` part, since the GIST cannot be read by state.
  */
 import type { ResolverRegistry } from "did-resolver";
 export interface Iden3Network {

@@ -59,6 +59,9 @@ describe(COMMAND, () => {
     expect(
       parseArgs(["did:iden3:x", "--version-time", "--compact"]).error,
     ).toBe("--version-time requires a value");
+    expect(parseArgs(["did:iden3:x", "--state"]).error).toBe(
+      "--state requires a value",
+    );
   });
 
   it("passes resolution options and --compact through", () => {
@@ -77,6 +80,14 @@ describe(COMMAND, () => {
       versionId: "3",
       versionTime: "2026-01-01T00:00:00Z",
     });
+  });
+
+  it("passes --state through as the state option", () => {
+    const state =
+      "7a1a45d22b686cf1bd2f9fbecbed38b725a555e6d8ad68d3780feda9124b1a13";
+    const parsed = parseArgs(["did:iden3:x", "--state", state]);
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.resolutionOptions).toEqual({ state });
   });
 
   it("reports a malformed DID as invalidDid JSON with exit 1", async () => {

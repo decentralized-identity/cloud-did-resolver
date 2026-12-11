@@ -70,7 +70,43 @@ function decodeId(encoded) {
     for (let i = bytes.length - 1; i >= 0; i--) {
         value = (value << 8n) + BigInt(bytes[i]);
     }
-    return { value, methodByte: bytes[0], networkByte: bytes[1] };
+    return { value, bytes, methodByte: bytes[0], networkByte: bytes[1] };
+}
+/** The BN254 scalar field order: an identity state is an element of it. */
+const FIELD_ORDER = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+/**
+ * The `state` option's value → uint256. It is written as the document's
+ * `info.state` is rendered: 32 bytes of hex, little-endian, with an optional
+ * `0x` prefix (the reference driver reads it with go-merkletree-sql v2.0.6
+ * `NewHashFromHex`). Anything else is undefined.
+ */
+function parseState(value) {
+    if (typeof value !== "string")
+        return undefined;
+    const match = /^(?:0x)?([0-9a-fA-F]{64})$/.exec(value);
+    if (!match)
+        return undefined;
+    const le = match[1].match(/.{2}/g);
+    return BigInt("0x" + le.reverse().join(""));
+}
+/**
+ * Whether `state` is the identity's genesis state: the ID's 27 genesis bytes
+ * are the last 27 bytes of the state's 32-byte little-endian form
+ * (go-iden3-core v2.4.0 `CheckGenesisStateID` and `NewIDFromIdenState`). A
+ * genesis state need not be published on chain (the did:iden3
+ * specification, "Create"), so the contract not knowing it is no proof that
+ * it does not exist.
+ */
+function isGenesisState(id, state) {
+    if (state >= FIELD_ORDER)
+        return false;
+    const le = state.toString(16).padStart(64, "0").match(/.{2}/g);
+    le.reverse();
+    for (let i = 0; i < 27; i++) {
+        if (parseInt(le[5 + i], 16) !== id.bytes[2 + i])
+            return false;
+    }
+    return true;
 }
 /** go-iden3-core DIDMethodByte. */
 const METHOD_BYTES = { iden3: 0x01, polygonid: 0x02 };
@@ -102,6 +138,7 @@ const selector = (signature) => [...keccak_256(new TextEncoder().encode(signatur
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 const SEL_STATE_INFO_BY_ID = selector("getStateInfoById(uint256)");
+const SEL_STATE_INFO_BY_ID_AND_STATE = selector("getStateInfoByIdAndState(uint256,uint256)");
 const SEL_GIST_PROOF = selector("getGISTProof(uint256)");
 const SEL_GIST_ROOT_INFO = selector("getGISTRootInfo(uint256)");
 const uint256Word = (value) => value.toString(16).padStart(64, "0");
@@ -207,7 +244,64 @@ export function getResolver(options) {
         }
         return outcomes;
     }
-    const resolveMethod = (method) => async (did) => {
+    /**
+     * The document at a committed state (the did:iden3 specification,
+     * "Resolve" 5.2): the State contract's record of that state, which must be
+     * this identity's (5.2.2). No GIST part, so no proofs context. A state the
+     * contract does not know is notFound, unless it is the identity's genesis
+     * state, which resolves unpublished, as at the latest state.
+     */
+    async function resolveAtState(did, id, state, network, stateContract, chainId) {
+        const [outcome] = await ethCalls(network, stateContract, [
+            "0x" +
+                SEL_STATE_INFO_BY_ID_AND_STATE +
+                uint256Word(id.value) +
+                uint256Word(state),
+        ]);
+        let info;
+        if (outcome.result) {
+            const w = words(outcome.result);
+            if (w.length < 7) {
+                throw new ResolutionError("invalidResponse", "malformed StateInfo return");
+            }
+            if (w[0] !== id.value || w[1] !== state) {
+                throw new ResolutionError("invalidResponse", "the State contract answered with another identity's or another state's record");
+            }
+            info = stateInfoJson(did, {
+                state: w[1],
+                replacedByState: w[2],
+                createdAtTimestamp: w[3],
+                replacedAtTimestamp: w[4],
+                createdAtBlock: w[5],
+                replacedAtBlock: w[6],
+            });
+        }
+        else if (!/does not exist/i.test(outcome.revertMessage ?? "")) {
+            throw new ResolutionError("networkError", String(outcome.revertMessage).slice(0, 160));
+        }
+        else if (!isGenesisState(id, state)) {
+            return errorResult("notFound", "the State contract has no such state for this identity, and it is not the identity's genesis state");
+        }
+        return {
+            didResolutionMetadata: { contentType: "application/did+ld+json" },
+            didDocument: {
+                "@context": CONTEXTS.slice(0, 2),
+                id: did,
+                verificationMethod: [
+                    {
+                        id: `${did}#state-info`,
+                        type: "Iden3StateInfo2023",
+                        controller: did,
+                        stateContractAddress: `${chainId}:${stateContract}`,
+                        published: info !== undefined,
+                        ...(info ? { info } : {}),
+                    },
+                ],
+            },
+            didDocumentMetadata: {},
+        };
+    }
+    const resolveMethod = (method) => async (did, _parsed, _resolver, options) => {
         try {
             const segments = did.split(":");
             if (segments.length !== 5 ||
@@ -233,6 +327,25 @@ export function getResolver(options) {
                 decoded.networkByte !== expectedNetworkByte) {
                 return errorResult("invalidDid", `identifier network byte does not declare ${networkKey}`);
             }
+            // Resolution options, after the DID and before any chain access
+            // (DID Resolution §4.4: FEATURE_NOT_SUPPORTED, then INVALID_OPTIONS).
+            // The method defines `state` and `gist` ("Resolve" 5.2, 5.3) and no
+            // versionId or versionTime; an option the driver cannot honour is
+            // refused, never answered with the latest state.
+            for (const name of ["gist", "versionId", "versionTime"]) {
+                if (options?.[name] !== undefined) {
+                    return errorResult("featureNotSupported", name === "gist"
+                        ? `the \`gist\` option of did:${method} is not supported by this driver`
+                        : `did:${method} selects a state with the \`state\` option; \`${name}\` is not supported`);
+                }
+            }
+            let requestedState;
+            if (options?.state !== undefined) {
+                requestedState = parseState(options.state);
+                if (requestedState === undefined) {
+                    return errorResult("invalidOptions", "state must be 32 bytes in hexadecimal (64 digits, optionally prefixed 0x), little-endian as the document's info.state is written");
+                }
+            }
             const known = KNOWN_NETWORKS[networkKey];
             const configured = networks[networkKey];
             const stateContract = configured?.stateContract ?? known?.stateContract;
@@ -241,6 +354,9 @@ export function getResolver(options) {
                 // Fail closed: resolving without chain access could misreport
                 // rotated or revoked identity state.
                 return errorResult("notConfigured", `network \`${networkKey}\` is not configured`);
+            }
+            if (requestedState !== undefined) {
+                return await resolveAtState(did, decoded, requestedState, configured, stateContract, chainId);
             }
             const [stateOutcome, proofOutcome] = await ethCalls(configured, stateContract, [
                 "0x" + SEL_STATE_INFO_BY_ID + uint256Word(id),
