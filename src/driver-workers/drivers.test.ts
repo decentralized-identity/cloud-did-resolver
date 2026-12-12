@@ -21,6 +21,7 @@ import iotaWorker from "./iota";
 import jwkWorker from "./jwk";
 import keyWorker from "./key";
 import nearWorker from "./near";
+import nfdWorker from "./nfd";
 import oydWorker from "./oyd";
 import peerWorker from "./peer";
 import pkhWorker from "./pkh";
@@ -1008,6 +1009,47 @@ describe("Tier 1 driver Workers", () => {
       network: "mainnet",
       deactivated: false,
     });
+  });
+
+  it("resolves did:nfd from the NFD Registry over algod (recorded answers)", async () => {
+    const answers = (
+      JSON.parse(
+        readFileSync(
+          fileURLToPath(
+            new URL(
+              "../../vendor/nfd-did-resolver/src/__tests__/__fixtures__/algod-2026-12-12.json",
+              import.meta.url,
+            ).href,
+          ),
+          "utf8",
+        ),
+      ) as { responses: Record<string, { status: number; body: unknown }> }
+    ).responses;
+    const hosts = new Set<string>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        hosts.add(url.origin);
+        const answer = answers[`${url.pathname}${url.search}`];
+        if (!answer) throw new Error(`unexpected request ${url}`);
+        return Response.json(answer.body, { status: answer.status });
+      }),
+    );
+    // nfdomains.algo is registered until 2035-11-16 (its i.expirationTime).
+    const body = await resolve(nfdWorker, "did:nfd:nfdomains.algo", {
+      NFD_ALGOD_URL: "https://mainnet-api.4160.nodely.dev",
+    });
+    expect(body.driver).toMatchObject({
+      method: "nfd",
+      packageName: "@thisdid/nfd-did-resolver",
+    });
+    expect(body.result.didDocument?.id).toBe("did:nfd:nfdomains.algo");
+    expect(body.result.didDocumentMetadata).toMatchObject({
+      deactivated: false,
+      nfdAppId: 763844423,
+    });
+    expect([...hosts]).toEqual(["https://mainnet-api.4160.nodely.dev"]);
   });
 
   it("honors an XRPL RPC endpoint override from worker vars", async () => {

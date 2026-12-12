@@ -208,6 +208,14 @@ export const FEATURED_METHODS: MethodMeta[] = [
     example: "did:oyd:zQmaBZTghndXTgxNwfbdpVLWdFf6faYE4oeuN2zzXdQt1kh",
   },
   {
+    id: "nfd",
+    name: "did:nfd",
+    glyph: "U",
+    probation: true,
+    desc: "Algorand NFD names, read from the NFD Registry on chain",
+    example: "did:nfd:nfdomains.algo",
+  },
+  {
     id: "ion",
     name: "did:ion",
     glyph: "O",
@@ -339,7 +347,7 @@ const OVERRIDES: Record<string, string> = {
   empe: "did:empe:testnet:006308981b61932c5eaae1c39ace8ee3892f4a1f",
   hedera:
     "did:hedera:testnet:zHirM7oP62rzBmw4oSbWZTSeTLzb9zrDTfQa1cdMBWCPp_0.0.7280148",
-  nfd: "did:nfd:goplausible.algo",
+  nfd: "did:nfd:nfdomains.algo",
   algo: "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I",
 };
 

@@ -74,10 +74,11 @@ describe("profile assembly", () => {
     expect(byId.get("iden3")?.chain).toEqual(["ThisDID", "archon", "godiddy"]);
     expect(byId.get("algo")?.chain).toEqual(["GoPlausible"]);
     expect(byId.get("nfd")?.chain).toEqual([
+      "ThisDID",
       "GoPlausible",
-      "godiddy",
       "archon",
     ]);
+    expect(byId.get("xrpl")?.chain).toEqual(["ThisDID"]);
     expect(byId.get("kilt")?.chain).toEqual(["ThisDID", "godiddy", "archon"]);
   });
 

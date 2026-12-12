@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { planChain, resolveDid } from "./resolve";
 import {
   chainFor,
@@ -395,6 +395,10 @@ describe("resolveDid", () => {
   });
 
   it("falls through a rate-limited provider to the next chain step", async () => {
+    ROUTE_CHAINS.nfd = ["goplausible", "godiddy", "archon"];
+    onTestFinished(() => {
+      ROUTE_CHAINS.nfd = ["local", "goplausible", "archon"];
+    });
     const doc = { id: "did:nfd:abc.algo" };
     vi.stubGlobal(
       "fetch",
@@ -434,6 +438,10 @@ describe("resolveDid", () => {
   });
 
   it("passes an abort signal to every upstream request", async () => {
+    ROUTE_CHAINS.nfd = ["goplausible", "godiddy", "archon"];
+    onTestFinished(() => {
+      ROUTE_CHAINS.nfd = ["local", "goplausible", "archon"];
+    });
     const fetchMock = vi.fn(
       async (_input: RequestInfo | URL, init?: RequestInit) => {
         expect(init?.signal).toBeInstanceOf(AbortSignal);
@@ -447,6 +455,10 @@ describe("resolveDid", () => {
   });
 
   it("rejects oversized upstream bodies without trusting Content-Length", async () => {
+    ROUTE_CHAINS.nfd = ["goplausible", "godiddy", "archon"];
+    onTestFinished(() => {
+      ROUTE_CHAINS.nfd = ["local", "goplausible", "archon"];
+    });
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -792,9 +804,15 @@ describe("probation verification", () => {
     } as Env;
     const result = await resolveDid(DID, probationEnv);
     expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    // Godiddy gave no answer, so the next verifier, Archon, was asked too.
+    expect(result.didResolutionMetadata.attempted).toEqual([
+      "local",
+      "godiddy",
+      "archon",
+    ]);
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "unverified",
-      provider: "godiddy",
+      provider: "archon",
       reason: "upstreamUnavailable",
     });
   });
@@ -814,7 +832,7 @@ describe("probation verification", () => {
     expect(result.didResolutionMetadata.provider).toBe("ThisDID");
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "unverified",
-      provider: "godiddy",
+      provider: "archon",
       reason: "upstreamRateLimited",
     });
     expect(onMismatch).not.toHaveBeenCalled();
@@ -977,7 +995,7 @@ describe("probation verification", () => {
     expect(result.didDocument?.id).toBe(DID);
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "unverified",
-      provider: "godiddy",
+      provider: "archon",
       reason: "upstreamUnsupported",
     });
     expect(onMismatch).not.toHaveBeenCalled();
@@ -1007,7 +1025,7 @@ describe("probation verification", () => {
     expect(result.didDocument?.id).toBe(DID);
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "unverified",
-      provider: "godiddy",
+      provider: "archon",
       reason: "upstreamUnavailable",
     });
   });
@@ -1020,7 +1038,7 @@ describe("GoPlausible serves did:algo and did:nfd only (2026-09-10)", () => {
     expect(ALL_METHODS).toEqual(expect.arrayContaining(["algo", "nfd"]));
     for (const method of ALL_METHODS) {
       if (GOPLAUSIBLE_METHODS.has(method)) {
-        expect(chainFor(method)[0], method).toBe("goplausible");
+        expect(chainFor(method), method).toContain("goplausible");
         continue;
       }
       expect(chainFor(method), method).not.toContain("goplausible");
@@ -1115,5 +1133,149 @@ describe("GoPlausible serves did:algo and did:nfd only (2026-09-10)", () => {
     } finally {
       delete ROUTE_CHAINS.web;
     }
+  });
+});
+
+describe("routes decided on 2026-12-12 (owner)", () => {
+  const NFD = "did:nfd:nfdomains.algo";
+  const nfdDoc = {
+    id: NFD,
+    verificationMethod: [
+      {
+        id: `${NFD}#owner`,
+        type: "Ed25519VerificationKey2020",
+        controller: NFD,
+        publicKeyMultibase: "z6MkmkABzkk9ypuGvPo3cVJmGmspdJpxc3QNiiDbS2DQEZmr",
+      },
+    ],
+    authentication: [`${NFD}#owner`],
+  };
+
+  it("routes did:nfd through ThisDID's driver, then GoPlausible, then Archon", () => {
+    expect(chainFor("nfd")).toEqual(["local", "goplausible", "archon"]);
+    expect(UPSTREAM_METHOD_SUPPORT.archon?.has("nfd")).toBe(true);
+    expect(UPSTREAM_METHOD_SUPPORT.archon?.has("peer")).toBe(true);
+    expect(UPSTREAM_METHOD_SUPPORT.godiddy?.has("nfd")).toBe(false);
+  });
+
+  it("gives the methods no upstream resolves ThisDID's driver only", () => {
+    for (const method of ["dht", "polygonid", "xrpl"]) {
+      expect(chainFor(method), method).toEqual(["local"]);
+    }
+    // did:peer keeps its fallbacks: Archon resolves it.
+    expect(chainFor("peer")).toEqual(["local", "godiddy", "archon"]);
+  });
+
+  it("asks no upstream when the driver of a local-only method fails", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response("unused", { status: 500 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolveDid(
+      "did:xrpl:0:rNotThereXXXXXXXXXXXXXXXXXXXXXXXX",
+      {
+        ...env,
+        DRIVER_XRPL: fakeDriver("xrpl", null),
+      } as Env,
+    );
+    expect(result.didResolutionMetadata.attempted).toEqual(["local"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("verifies did:nfd with Archon when GoPlausible gives no answer", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        urls.push(url);
+        return url.startsWith("https://goplausible.test")
+          ? Response.json(
+              { error: "DID resolution failed.", code: "upstream_failed" },
+              { status: 502 },
+            )
+          : Response.json({
+              didResolutionMetadata: {},
+              didDocument: nfdDoc,
+              didDocumentMetadata: {},
+            });
+      }),
+    );
+    const result = await resolveDid(NFD, {
+      ...env,
+      DRIVER_NFD: fakeDriver("nfd", nfdDoc),
+    } as Env);
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.attempted).toEqual([
+      "local",
+      "goplausible",
+      "archon",
+    ]);
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "match",
+      provider: "archon",
+    });
+    expect(urls.some((u) => u.startsWith("https://godiddy.test"))).toBe(false);
+  });
+
+  it("takes GoPlausible's verdict as its answer, without asking Archon", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return Response.json(
+          {
+            didResolutionMetadata: { error: "notFound" },
+            didDocument: null,
+            didDocumentMetadata: {},
+          },
+          { status: 404 },
+        );
+      }),
+    );
+    const result = await resolveDid(NFD, {
+      ...env,
+      DRIVER_NFD: fakeDriver("nfd", nfdDoc),
+    } as Env);
+    expect(result.didResolutionMetadata.attempted).toEqual([
+      "local",
+      "goplausible",
+    ]);
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "unverified",
+      provider: "GoPlausible",
+      reason: "upstream:notFound",
+    });
+    expect(urls.some((u) => u.startsWith("https://archon.test"))).toBe(false);
+  });
+
+  it("falls back to GoPlausible, then Archon, when ThisDID's did:nfd driver fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).startsWith("https://archon.test")
+          ? Response.json({
+              didResolutionMetadata: {},
+              didDocument: nfdDoc,
+              didDocumentMetadata: {},
+            })
+          : new Response("bad gateway", { status: 502 }),
+      ),
+    );
+    const failing = {
+      fetch: async () => new Response("driver down", { status: 503 }),
+    };
+    const result = await resolveDid(NFD, {
+      ...env,
+      DRIVER_NFD: failing,
+    } as unknown as Env);
+    expect(result.didDocument?.id).toBe(NFD);
+    expect(result.didResolutionMetadata.provider).toBe("archon");
+    expect(result.didResolutionMetadata.attempted).toEqual([
+      "local",
+      "goplausible",
+      "archon",
+    ]);
   });
 });

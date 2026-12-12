@@ -121,8 +121,10 @@ describe("pickVerifier (G2, G3)", () => {
   const chain: Step[] = ["local", "godiddy", "archon"];
 
   it("picks as before for a plain request", () => {
+    // Godiddy verifies; Archon is asked only if Godiddy gives no answer.
     expect(pickVerifier(chain, "cheqd", [], null, null, NOW)).toEqual({
       verifier: "godiddy",
+      alternates: ["archon"],
     });
   });
 
@@ -161,7 +163,7 @@ describe("pickVerifier (G2, G3)", () => {
   it("only lets an upstream confirmed for the options verify", () => {
     expect(
       pickVerifier(chain, "cheqd", ["versionId"], null, confirmed, NOW),
-    ).toEqual({ verifier: "godiddy" });
+    ).toEqual({ verifier: "godiddy", alternates: [] });
     expect(
       pickVerifier(chain, "cheqd", ["versionId"], null, null, NOW),
     ).toEqual({

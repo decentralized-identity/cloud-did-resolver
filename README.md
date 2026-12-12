@@ -6,7 +6,7 @@ Identifier and returns one unified DID resolution result through the DIF Univers
 interface. Which version of the W3C DID Resolution specification it follows is set out in
 [DID Resolution version](#did-resolution-version).
 
-A smart **routing engine** matches every DID to the appropriate method driver: **twenty-five
+A smart **routing engine** matches every DID to the appropriate method driver: **twenty-six
 methods resolve inside ThisDID itself** through isolated TypeScript DID Resolver Workers, and the long tail
 is routed to redundant upstream Universal Resolvers with failover. Newly added TS Universal Resolver drivers run
 under a **verification guarantee** — wherever an independent upstream can resolve the method,
@@ -219,7 +219,7 @@ metadata apply regardless of which resolver flavor succeeds.
         … (abbreviated — 25 bindings total, one per driver in the table below)
              │            │             │             │
              ▼            ▼             ▼             ▼
-        twenty-five independently deployed private driver Workers (src/driver-workers/)
+        twenty-six independently deployed private driver Workers (src/driver-workers/)
 
 ┌──────────────── thisdid-probe (probe/, connected sub-worker) ────────────────┐
 │  cron `*/5 * * * *` →  one canary DID resolution round per route every 5 min │
@@ -274,6 +274,7 @@ reuses that deployed isolate on demand.
 | `did:tz`        | `DRIVER_TZ`        | `thisdid-driver-tz`        | `@thisdid/tz-did-resolver@1.0.0` (vendored, clean-room)                                                  | Tezos layer-1 derivation, offline; revealed keys included only after BLAKE2b re-derivation via TzKT                                                              | Keyless; optional `TZ_TZKT_{MAINNET,SHADOWNET}_URL` vars       |
 | `did:ion`       | `DRIVER_ION`       | `thisdid-driver-ion`       | `@thisdid/ion-did-resolver@1.0.0` (vendored, clean-room)                                                 | Long-form Sidetree DIDs fully verified offline; short-form `notConfigured` (no public ION node exists)                                                           | Optional `ION_RESOLUTION_ENDPOINT` var (deliberately unset)    |
 | `did:oyd`       | `DRIVER_OYD`       | `thisdid-driver-oyd`       | `@thisdid/oyd-did-resolver@1.0.0` (vendored, transliterated from the OYDID reference resolver)           | OYDID document and log from the oydid repository (`https://oydid.ownyourdata.eu` by default); identifier and log hashes and the Ed25519 chain checked by ThisDID | None                                                           |
+| `did:nfd`       | `DRIVER_NFD`       | `thisdid-driver-nfd`       | `@thisdid/nfd-did-resolver@1.0.0` (vendored, ported from TxnLab's reference driver)                      | NFD Registry boxes and the NFD application's global state and boxes, read from a public Algorand algod node (Nodely by default)                                  | None                                                           |
 
 Every driver Worker registers a DIF `getResolver()` package directly, and the ThisDID-custodied
 `@thisdid/*` packages live vendored under `vendor/`. Two families:
@@ -334,7 +335,7 @@ Drivers report `notConfigured` for missing per-network configuration (the mother
 transport-class failure and continues the chain) and method-specific fail-closed codes — e.g.
 hedera's `resourceLimitExceeded` — rather than composing from partial data.
 
-All twenty-five Workers use the vendored DIF TypeScript `did-resolver` core and the same versioned
+All twenty-six Workers use the vendored DIF TypeScript `did-resolver` core and the same versioned
 internal request/response contract. The mother retains generic DID validation, timeouts,
 returned-document ID validation, health-aware fallback, public metadata, rate limiting, and
 analytics. A driver never chooses another provider or records analytics itself.
@@ -432,16 +433,17 @@ did:iden3 · cid · iota · tz · empe   any other method (did:web, did:indy, �
    error (rule above)                  error (rule above)
 ```
 
-| Method                                                                                                                                                | Chain (in order)                                     |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `web`, `key`, `pkh`, `peer`, `ethr`, `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `sol`, `polygonid`, `hedera`, `xrpl`, `dht`, `ion` | **TypeScript DID Resolver** → Godiddy → Archon       |
-| `iden3`, `cid`, `iota`, `tz`, `empe`                                                                                                                  | **TypeScript DID Resolver** → Archon → Godiddy       |
-| `oyd`                                                                                                                                                 | **TypeScript DID Resolver** → OYD → Godiddy → Archon |
-| `algo`                                                                                                                                                | **GoPlausible** only (the method's one authority)    |
-| `nfd`                                                                                                                                                 | **GoPlausible** → Godiddy → Archon                   |
-| _all others_ (long tail)                                                                                                                              | Godiddy → Archon (no local driver)                   |
+| Method                                                                                                                    | Chain (in order)                                     |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `web`, `key`, `pkh`, `peer`, `ethr`, `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `sol`, `hedera`, `ion` | **TypeScript DID Resolver** → Godiddy → Archon       |
+| `iden3`, `cid`, `iota`, `tz`, `empe`                                                                                      | **TypeScript DID Resolver** → Archon → Godiddy       |
+| `oyd`                                                                                                                     | **TypeScript DID Resolver** → OYD → Godiddy → Archon |
+| `dht`, `polygonid`, `xrpl`                                                                                                | **TypeScript DID Resolver** only                     |
+| `algo`                                                                                                                    | **GoPlausible** only (the method's one authority)    |
+| `nfd`                                                                                                                     | **TypeScript DID Resolver** → GoPlausible → Archon   |
+| _all others_ (long tail)                                                                                                  | Godiddy → Archon (no local driver)                   |
 
-The first three rows are the twenty-five methods with implemented local TypeScript drivers (this table
+The rows that start with the TypeScript DID Resolver are the twenty-six methods with local drivers (this table
 mirrors `LOCAL_DRIVER_METHODS` and `ROUTE_CHAINS` in the source). For every other advertised
 method, the `local` step reports `notConfigured` and the mother continues to its configured
 upstream providers. A method in the broader catalog describes a routing policy, not a guarantee
@@ -600,7 +602,7 @@ npm run install:vendor # initializes submodules, installs the forks under vendor
 socket npm install     # installs the root Worker + web workspace (vendor/* is resolved by alias,
                        # never by npm) — plain `npm install` works too, Socket gating is the default
 npm run build          # builds the forks, then the vendored packages, then the SPA
-npm run drivers:check  # bundles all twenty-five isolated drivers without deploying
+npm run drivers:check  # bundles all twenty-six isolated drivers without deploying
 npm run check          # Worker + web typechecks, all tests, and production builds
 ```
 
@@ -625,9 +627,9 @@ by the per-package Socket scans rather than the root `npm audit`.
 ### Develop
 
 ```bash
-npm run dev            # mother Worker + twenty-five bound driver Workers + Vite SPA
+npm run dev            # mother Worker + twenty-six bound driver Workers + Vite SPA
 npm run dev:worker     # mother Worker only (drivers must already be running)
-npm run dev:drivers    # twenty-five discoverable local driver processes on ports 8791–8809 and 8811–8816
+npm run dev:drivers    # twenty-six discoverable local driver processes on ports 8791–8809 and 8811–8817
 npm run dev:web        # Vite HMR dev server on http://localhost:5173 (proxies /1.0, /methods, /health,
                        # /openapi.json, /docs, /dashboard, /data and /recent to :8787)
 npm test               # root Worker + probe + web test suites (per-package: cd vendor/<pkg> && pnpm test)
@@ -646,7 +648,7 @@ URL.
 
 ```bash
 npm run build          # → all vendored package libs + web/dist
-npm run deploy:drivers # deploy twenty-five isolated driver Workers first
+npm run deploy:drivers # deploy twenty-six isolated driver Workers first
 npm run deploy         # build, deploy the directory worker, then the mother Worker
 npm run deploy:all     # deploy drivers, then probe, then mother Worker
 npm run deploy:probe   # deploys the thisdid-probe sub-worker (starts the health cron)
@@ -875,31 +877,31 @@ which ThisDID treats as an upstream error: the chain falls through to the next r
 resolution still works for methods Archon or ThisDID can serve. Only the
 resolver and the probe read this key; no driver Worker needs it.
 
-The mother and probe Workers bind privately to all twenty-five driver services declared in their
+The mother and probe Workers bind privately to all twenty-six driver services declared in their
 respective `services` arrays. Per-driver configuration (each on that driver Worker's own config —
 `--config src/driver-workers/<method>/wrangler.jsonc`):
 
-| Driver                                             | Kind                                   | Configuration                                                                                                                                                                |
-| -------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ethr`                                             | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `ETH_RPC_MAINNET_BASE_URL`, `ETH_RPC_SEPOLIA_BASE_URL` vars (committed, key-free; only the unconfigured network fails closed)                      |
-| `ens`                                              | **Required secret + var**              | `ALCHEMY_API_KEY` secret (its own copy — separate Worker, separate secret); `ETH_RPC_MAINNET_BASE_URL` var                                                                   |
-| `sol`                                              | **Secret + vars, per enabled cluster** | `ALCHEMY_API_KEY` secret; `SOL_RPC_MAINNET_BASE_URL`, `SOL_RPC_DEVNET_BASE_URL`, `SOL_RPC_TESTNET_BASE_URL` vars (only an unconfigured cluster fails closed `notConfigured`) |
-| `iden3`                                            | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `IDEN3_RPC_POLYGON_MAIN_BASE_URL`, `IDEN3_RPC_POLYGON_AMOY_BASE_URL` vars                                                                          |
-| `polygonid`                                        | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `POLYGONID_RPC_POLYGON_MAIN_BASE_URL`, `POLYGONID_RPC_POLYGON_AMOY_BASE_URL` vars                                                                  |
-| `near`                                             | Vars with public defaults              | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public keyless RPC committed), optional registry vars                                                                       |
-| `ebsi`                                             | Var with default                       | `EBSI_DID_REGISTRY` (pilot registry)                                                                                                                                         |
-| `plc`                                              | Var with default                       | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                                                                |
-| `cheqd`                                            | Optional var                           | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                                                                    |
-| `dns`                                              | Optional var                           | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                                                                       |
-| `cid`                                              | Optional var                           | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                                                                    |
-| `hedera`                                           | Optional vars                          | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                                                                        |
-| `xrpl`                                             | Optional vars                          | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)                                                        |
-| `iota`                                             | Optional vars                          | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)                                                        |
-| `empe`                                             | Vars, per enabled network              | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)                                            |
-| `dht`                                              | Optional var                           | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)                                                       |
-| `tz`                                               | Optional vars                          | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)                                                      |
-| `ion`                                              | Optional var                           | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)                                             |
-| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk`, `oyd` | None                                   | Deterministic or credential-free HTTPS — deploy and go                                                                                                                       |
+| Driver                                                    | Kind                                   | Configuration                                                                                                                                                                |
+| --------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ethr`                                                    | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `ETH_RPC_MAINNET_BASE_URL`, `ETH_RPC_SEPOLIA_BASE_URL` vars (committed, key-free; only the unconfigured network fails closed)                      |
+| `ens`                                                     | **Required secret + var**              | `ALCHEMY_API_KEY` secret (its own copy — separate Worker, separate secret); `ETH_RPC_MAINNET_BASE_URL` var                                                                   |
+| `sol`                                                     | **Secret + vars, per enabled cluster** | `ALCHEMY_API_KEY` secret; `SOL_RPC_MAINNET_BASE_URL`, `SOL_RPC_DEVNET_BASE_URL`, `SOL_RPC_TESTNET_BASE_URL` vars (only an unconfigured cluster fails closed `notConfigured`) |
+| `iden3`                                                   | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `IDEN3_RPC_POLYGON_MAIN_BASE_URL`, `IDEN3_RPC_POLYGON_AMOY_BASE_URL` vars                                                                          |
+| `polygonid`                                               | **Secret + vars, per enabled network** | `ALCHEMY_API_KEY` secret; `POLYGONID_RPC_POLYGON_MAIN_BASE_URL`, `POLYGONID_RPC_POLYGON_AMOY_BASE_URL` vars                                                                  |
+| `near`                                                    | Vars with public defaults              | `NEAR_RPC_MAINNET_URL` / `NEAR_RPC_TESTNET_URL` (public keyless RPC committed), optional registry vars                                                                       |
+| `ebsi`                                                    | Var with default                       | `EBSI_DID_REGISTRY` (pilot registry)                                                                                                                                         |
+| `plc`                                                     | Var with default                       | `PLC_DIRECTORY_URL` (`https://plc.directory`)                                                                                                                                |
+| `cheqd`                                                   | Optional var                           | `CHEQD_RESOLVER_URL` (official resolver default built in)                                                                                                                    |
+| `dns`                                                     | Optional var                           | `DOH_URL` (Cloudflare DNS-over-HTTPS default built in)                                                                                                                       |
+| `cid`                                                     | Optional var                           | `CID_GATEKEEPER_URL` (Archon Gatekeeper default built in)                                                                                                                    |
+| `hedera`                                                  | Optional vars                          | `HEDERA_MIRROR_MAINNET_URL` / `HEDERA_MIRROR_TESTNET_URL` (public mirror defaults built in — keyless)                                                                        |
+| `xrpl`                                                    | Optional vars                          | `XRPL_RPC_MAINNET_URL` / `XRPL_RPC_TESTNET_URL` / `XRPL_RPC_DEVNET_URL` (public endpoint defaults built in — keyless)                                                        |
+| `iota`                                                    | Optional vars                          | `IOTA_RPC_MAINNET_URL` / `IOTA_RPC_TESTNET_URL` / `IOTA_RPC_DEVNET_URL` (public fullnode defaults built in — keyless)                                                        |
+| `empe`                                                    | Vars, per enabled network              | `EMPE_RPC_TESTNET_URL` (public default built in); `EMPE_RPC_MAINNET_URL` the day Empeiria's mainnet launches (fails closed until)                                            |
+| `dht`                                                     | Optional var                           | `DHT_RELAY_URLS` (comma-separated Pkarr relays; `relay.pkarr.org` default built in — keyless, payloads self-verifying)                                                       |
+| `tz`                                                      | Optional vars                          | `TZ_TZKT_MAINNET_URL` / `TZ_TZKT_SHADOWNET_URL` (public TzKT defaults built in — keyless; derivation itself is offline)                                                      |
+| `ion`                                                     | Optional var                           | `ION_RESOLUTION_ENDPOINT` (deliberately unset — long-form is offline; short-form falls through to upstreams until a node exists)                                             |
+| `web`, `key`, `pkh`, `peer`, `webvh`, `jwk`, `oyd`, `nfd` | None                                   | Deterministic or credential-free HTTPS — deploy and go                                                                                                                       |
 
 Store the one required secret with `wrangler secret put` on each owning driver Worker:
 

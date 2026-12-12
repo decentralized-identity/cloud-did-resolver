@@ -457,7 +457,7 @@ export function pickVerifier(
   health: HealthSnapshot | null,
   capabilities: CapabilitySnapshot | null,
   now: number,
-): { verifier?: Step; skipped?: VerificationMeta } {
+): { verifier?: Step; alternates?: Step[]; skipped?: VerificationMeta } {
   const speaks = chain.filter(
     (s): s is Exclude<Step, "local"> =>
       s !== "local" && upstreamSupports(s, method),
@@ -465,8 +465,11 @@ export function pickVerifier(
   const capable = speaks.filter((s) =>
     upstreamHonours(s, method, options, capabilities, now),
   );
-  const healthy = capable.find((s) => health?.providers[s]?.status !== "down");
-  if (healthy) return { verifier: healthy };
+  const up = capable.filter((s) => health?.providers[s]?.status !== "down");
+  // The first verifier, then the others in chain order, asked only when the
+  // one before them gives no answer (owner, 2026-12-12: "archon will be
+  // fallback if GoPlausible was not available or did not answer").
+  if (up[0]) return { verifier: up[0], alternates: up.slice(1) };
   if (capable[0]) {
     return {
       skipped: {
@@ -499,9 +502,12 @@ export function pickVerifier(
  *   the deactivated side on a deactivation conflict, the winner of an
  *   adjudicated divergence, otherwise ThisDID's own answer. Always marked
  *   `mismatch` and logged with both documents.
- * - Any upstream failure — transport, unsupported method, or a failed
- *   resolution — means the verifier has no opinion: the local result is served
- *   unbadged (`unverified`, reason recorded).
+ * - A verifier that gives no answer (transport failure, throttled, method not
+ *   supported) hands over to the next capable verifier of the chain, while
+ *   the local driver has a document; a verdict (notFound, deactivated, …) is
+ *   an answer and ends the check.
+ * - Any remaining upstream failure means the verifier has no opinion: the
+ *   local result is served unbadged (`unverified`, reason recorded).
  * The guarantee never becomes a new point of failure (G8) and never counts an
  * unanswerable upstream as a disagreement.
  */
@@ -511,9 +517,9 @@ async function resolveWithVerification(
   ctx: ResolveContext,
   chain: Step[],
   hooks?: ResolveHooks,
+  alternates: readonly Step[] = [],
 ): Promise<ThisDidResolution> {
-  const provider = providerTag(verifyStep);
-  const [local, upstream] = await Promise.all([
+  const [local, first] = await Promise.all([
     withTimeout("local", (signal) =>
       runStep("local", did, ctx.env, signal, ctx.options, ctx.accept),
     ),
@@ -521,7 +527,29 @@ async function resolveWithVerification(
       runStep(verifyStep, did, ctx.env, signal, ctx.options),
     ),
   ]);
-  ctx.attempts.push(local, upstream);
+  ctx.attempts.push(local, first);
+  const tried = new Set<Step>(["local", verifyStep]);
+  let upstream = first;
+  let verifier = verifyStep;
+  if (local.result) {
+    for (const next of alternates) {
+      const failure = upstream.failure;
+      if (
+        !failure ||
+        !(isTransport(failure.error) || isUnsupported(failure.error))
+      ) {
+        break;
+      }
+      const attempt = await withTimeout(next, (signal) =>
+        runStep(next, did, ctx.env, signal, ctx.options),
+      );
+      ctx.attempts.push(attempt);
+      tried.add(next);
+      upstream = attempt;
+      verifier = next;
+    }
+  }
+  const provider = providerTag(verifier);
 
   if (local.result && upstream.result) {
     const deactivationConflict =
@@ -592,7 +620,7 @@ async function resolveWithVerification(
 
   // Both failed: continue down the remaining chain, then aggregate.
   for (const step of chain) {
-    if (step === "local" || step === verifyStep) continue;
+    if (tried.has(step)) continue;
     const attempt = await withTimeout(step, (signal) =>
       runStep(step, did, ctx.env, signal, ctx.options, ctx.accept),
     );
@@ -716,7 +744,14 @@ async function resolveDidInner(
       now,
     );
     if (pick.verifier) {
-      return resolveWithVerification(trimmed, pick.verifier, ctx, chain, hooks);
+      return resolveWithVerification(
+        trimmed,
+        pick.verifier,
+        ctx,
+        chain,
+        hooks,
+        pick.alternates,
+      );
     }
     skippedVerification = pick.skipped;
   }

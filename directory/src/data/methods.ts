@@ -378,12 +378,22 @@ export const CURATED: Record<string, CuratedMethod> = {
     lastReviewed: "2026-08-23",
   },
   nfd: {
-    status: "excluded",
-    statusReason:
-      "Served natively by the GoPlausible resolver (goplausible-first chain).",
-    summary: "Algorand NFDomains name DIDs, resolved by the GoPlausible route.",
-    links: [{ label: "NFDomains", url: "https://app.nf.domains/" }],
-    lastReviewed: "2026-08-23",
+    summary:
+      "Algorand NFD names (name.algo), read from the NFD Registry on chain.",
+    research:
+      "Every NFD is a DID. ThisDID's driver is a port of TxnLab's reference driver (nfd-did v0.1.1): it finds the NFD's application through the NFD Registry's boxes on Algorand mainnet (or the V1 lookup account), reads the application's global state and boxes from a public algod node, and builds the owner's Ed25519 and X25519 keys, verified Algorand accounts, services and alsoKnownAs. Expired, unowned, for-sale and switched-off NFDs resolve as deactivated; an Algorand address resolves in reverse to the NFDs it holds. Checked against TxnLab's driver on nine live DIDs on 2026-12-12; where the driver and the specification disagree, ThisDID follows the specification. GoPlausible's resolver and Archon (TxnLab's driver) are the fallbacks.",
+    links: [
+      {
+        label: "did:nfd specification",
+        url: "https://github.com/TxnLab/nfd-did/blob/main/docs/DID_NFD_METHOD_SPEC.md",
+      },
+      { label: "NFDomains", url: "https://app.nf.domains/" },
+      {
+        label: "vendored package",
+        url: `${REPO}/tree/main/vendor/nfd-did-resolver`,
+      },
+    ],
+    lastReviewed: "2026-12-12",
   },
 
   // ── NO-GO: researched, evidence-backed ────────────────────────────────────

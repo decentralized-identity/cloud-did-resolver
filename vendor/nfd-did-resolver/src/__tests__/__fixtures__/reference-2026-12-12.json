@@ -1,0 +1,561 @@
+{
+ "source": "TxnLab did:nfd driver behind Archon (https://resolver.archon.technology/1.0/identifiers), fetched within seconds of the algod recording",
+ "capturedAt": "2026-12-12T15:22:01.962Z",
+ "results": {
+  "did:nfd:nfdomains.algo": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:nfdomains.algo",
+     "controller": "did:nfd:nfdomains.algo",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:nfdomains.algo#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:nfdomains.algo",
+       "publicKeyMultibase": "z6MkmkABzkk9ypuGvPo3cVJmGmspdJpxc3QNiiDbS2DQEZmr",
+       "blockchainAccountId": "NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI"
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#algo-0",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:nfdomains.algo",
+       "publicKeyMultibase": "z6MkovNx6d34sUyKXWmAc78UAbucQHRmdhHjZpzUd2WunZVW",
+       "blockchainAccountId": "RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I"
+      }
+     ],
+     "authentication": [
+      "did:nfd:nfdomains.algo#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:nfdomains.algo#owner"
+     ],
+     "keyAgreement": [
+      {
+       "id": "did:nfd:nfdomains.algo#x25519-owner",
+       "type": "X25519KeyAgreementKey2020",
+       "controller": "did:nfd:nfdomains.algo",
+       "publicKeyMultibase": "z6LSshXgA88qnoLjdpRaKTviHwSQiWbVRkRtETo9D6gbrdXE"
+      }
+     ],
+     "service": [
+      {
+       "id": "did:nfd:nfdomains.algo#web",
+       "type": "LinkedDomains",
+       "serviceEndpoint": "https://app.nf.domains"
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#profile",
+       "type": "NFDProfile",
+       "serviceEndpoint": {
+        "name": "NFDomains",
+        "bio": "Discord: https://discord.gg/7XcuMTfeZP",
+        "avatar": "https://images.nf.domains/avatar/9f1940b9-2cf5-43cb-96e5-f3b36385fc90",
+        "banner": "https://images.nf.domains/banner/da11c55f-8b85-416d-9361-612082d26f03"
+       }
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#deposit",
+       "type": "AlgorandDepositAccount",
+       "serviceEndpoint": "RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I"
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#twitter",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://x.com/@nfdomains"
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#github",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://github.com/TxnLab"
+      },
+      {
+       "id": "did:nfd:nfdomains.algo#bluesky",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://bsky.app/profile/did:plc:odryubkjhsldft5nfmt2xcwy"
+      }
+     ],
+     "alsoKnownAs": [
+      "did:plc:odryubkjhsldft5nfmt2xcwy"
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 3,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:20:54Z",
+     "duration": 3,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:nfdomains.algo",
+      "methodSpecificId": "nfdomains.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "created": "2022-06-03T04:17:43Z",
+     "updated": "2025-05-05T16:20:29Z",
+     "deactivated": false,
+     "nfdAppId": 763844423
+    }
+   }
+  },
+  "did:nfd:patrick.algo": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:patrick.algo",
+     "controller": "did:nfd:patrick.algo",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:patrick.algo#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:patrick.algo",
+       "publicKeyMultibase": "z6MkmCRhpqRUWV8uwxFMLHD4uA9xMvaDxwGCK247p3XQqYPd",
+       "blockchainAccountId": "MQ2QJHZSZ6A7ZXPFE2EPIWLYUMRRDO3DQBEO6NIQ2B5A5OJ4VMWOOI2AX4"
+      },
+      {
+       "id": "did:nfd:patrick.algo#algo-0",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:patrick.algo",
+       "publicKeyMultibase": "z6MkmCRhpqRUWV8uwxFMLHD4uA9xMvaDxwGCK247p3XQqYPd",
+       "blockchainAccountId": "MQ2QJHZSZ6A7ZXPFE2EPIWLYUMRRDO3DQBEO6NIQ2B5A5OJ4VMWOOI2AX4"
+      }
+     ],
+     "authentication": [
+      "did:nfd:patrick.algo#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:patrick.algo#owner"
+     ],
+     "keyAgreement": [
+      {
+       "id": "did:nfd:patrick.algo#x25519-owner",
+       "type": "X25519KeyAgreementKey2020",
+       "controller": "did:nfd:patrick.algo",
+       "publicKeyMultibase": "z6LSdYBQfdzL9BQvZBap3m8M9WBDkQXDhpg3WbnkpUSwrb8P"
+      }
+     ],
+     "service": [
+      {
+       "id": "did:nfd:patrick.algo#web",
+       "type": "LinkedDomains",
+       "serviceEndpoint": "nf.domains"
+      },
+      {
+       "id": "did:nfd:patrick.algo#profile",
+       "type": "NFDProfile",
+       "serviceEndpoint": {
+        "name": "Patrick Bennett",
+        "bio": "CEO/Co-Founder of @txnlab Inc, creators of NFDs (http://app.nf.domains), use-wallet, and RÃ©ti open pooling for #Algorand\n\nFor NFD support or NFD API information, check the NFD discord at https://discord.gg/7XcuMTfeZP",
+        "avatar": "ipfs://bafkreiffaz3iyoa2m2bns7oqgeru2rfajklfvqupnywznzfhk6wxy25xvu",
+        "banner": "ipfs://bafkreihstdzgpdnxfpbxipmf6b7udwhs2t2thzypqb2gyhx7eu5dgtkhoq"
+       }
+      },
+      {
+       "id": "did:nfd:patrick.algo#deposit",
+       "type": "AlgorandDepositAccount",
+       "serviceEndpoint": "MQ2QJHZSZ6A7ZXPFE2EPIWLYUMRRDO3DQBEO6NIQ2B5A5OJ4VMWOOI2AX4"
+      },
+      {
+       "id": "did:nfd:patrick.algo#twitter",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://x.com/@patrickbennett"
+      },
+      {
+       "id": "did:nfd:patrick.algo#discord",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://discord.com/users/614190026208837652"
+      },
+      {
+       "id": "did:nfd:patrick.algo#telegram",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://t.me/982418949"
+      },
+      {
+       "id": "did:nfd:patrick.algo#github",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://github.com/TxnLab"
+      },
+      {
+       "id": "did:nfd:patrick.algo#linkedin",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://linkedin.com/in/https://www.linkedin.com/in/patrick-bennett/"
+      },
+      {
+       "id": "did:nfd:patrick.algo#bluesky",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://bsky.app/profile/did:plc:ruikgvq5mzshpp4zlqoa3lk6"
+      }
+     ],
+     "alsoKnownAs": [
+      "did:plc:ruikgvq5mzshpp4zlqoa3lk6"
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 1,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:21:24Z",
+     "duration": 1,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:patrick.algo",
+      "methodSpecificId": "patrick.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "created": "2022-06-03T04:16:16Z",
+     "updated": "2025-05-02T20:07:03Z",
+     "deactivated": false,
+     "nfdAppId": 763843612
+    }
+   }
+  },
+  "did:nfd:goplausible.algo": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:goplausible.algo",
+     "controller": "did:nfd:goplausible.algo",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:goplausible.algo#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:goplausible.algo",
+       "publicKeyMultibase": "z6MkkeLvwGtuZTBovCALwgS9RyDNsmKDiukmVdwxJmSBH45f",
+       "blockchainAccountId": "LP6QRRBRDTDSP4HF7CSPWJV4AG4QWE437OYHGW7K5Y7DETKCSK5H3HCA7Q"
+      },
+      {
+       "id": "did:nfd:goplausible.algo#algo-0",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:goplausible.algo",
+       "publicKeyMultibase": "z6MkqYebxomRwDuRqdRaSG1UvYT98ye3H6VT6GThaJWiH94e",
+       "blockchainAccountId": "UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I"
+      }
+     ],
+     "authentication": [
+      "did:nfd:goplausible.algo#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:goplausible.algo#owner"
+     ],
+     "keyAgreement": [
+      {
+       "id": "did:nfd:goplausible.algo#x25519-owner",
+       "type": "X25519KeyAgreementKey2020",
+       "controller": "did:nfd:goplausible.algo",
+       "publicKeyMultibase": "z6LSodb82RYmnUCYdfTWk4RLDrhckwic2knwDomS22fupMZ6"
+      }
+     ],
+     "service": [
+      {
+       "id": "did:nfd:goplausible.algo#web",
+       "type": "LinkedDomains",
+       "serviceEndpoint": "goplausible.com"
+      },
+      {
+       "id": "did:nfd:goplausible.algo#profile",
+       "type": "NFDProfile",
+       "serviceEndpoint": {
+        "name": "GoPlausible",
+        "bio": "GoPlausible serves W3C compliant, DID based verifiable credentials and smart utility NFTs. Powered by Algorand & AI!",
+        "avatar": "https://images.nf.domains/avatar/7cf00ecf-7bbe-4229-8510-50648469c6e7",
+        "banner": "https://images.nf.domains/banner/f1ff41ce-32b9-4981-a890-7dceb3b9c461"
+       }
+      },
+      {
+       "id": "did:nfd:goplausible.algo#deposit",
+       "type": "AlgorandDepositAccount",
+       "serviceEndpoint": "UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I"
+      },
+      {
+       "id": "did:nfd:goplausible.algo#github",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://github.com/GoPlausible"
+      },
+      {
+       "id": "did:nfd:goplausible.algo#linkedin",
+       "type": "SocialMedia",
+       "serviceEndpoint": "https://linkedin.com/in/https://linkedin.com/company/GoPlausible"
+      }
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 1,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:20:56Z",
+     "duration": 1,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:goplausible.algo",
+      "methodSpecificId": "goplausible.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "created": "2023-06-09T11:36:19Z",
+     "updated": "2025-09-03T01:10:27Z",
+     "deactivated": false,
+     "nfdAppId": 1120892712
+    }
+   }
+  },
+  "did:nfd:retipool2.nfdomains.algo": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:retipool2.nfdomains.algo",
+     "controller": "did:nfd:retipool2.nfdomains.algo",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:retipool2.nfdomains.algo#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:retipool2.nfdomains.algo",
+       "publicKeyMultibase": "z6MkovNx6d34sUyKXWmAc78UAbucQHRmdhHjZpzUd2WunZVW",
+       "blockchainAccountId": "RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I"
+      },
+      {
+       "id": "did:nfd:retipool2.nfdomains.algo#algo-0",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:retipool2.nfdomains.algo",
+       "publicKeyMultibase": "z6MkqdtZLfB5exb8cUTsSrp2ZhGgV53fx16FpagFrspjp8zB",
+       "blockchainAccountId": "UYU2MSJLAV7OJSA2A3IX3QY3MWAQGNHYHHH45W6M4I5BDMCGBZEO7JJKEQ"
+      }
+     ],
+     "authentication": [
+      "did:nfd:retipool2.nfdomains.algo#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:retipool2.nfdomains.algo#owner"
+     ],
+     "service": [
+      {
+       "id": "did:nfd:retipool2.nfdomains.algo#deposit",
+       "type": "AlgorandDepositAccount",
+       "serviceEndpoint": "UYU2MSJLAV7OJSA2A3IX3QY3MWAQGNHYHHH45W6M4I5BDMCGBZEO7JJKEQ"
+      }
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 386,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:22:05Z",
+     "duration": 386,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:retipool2.nfdomains.algo",
+      "methodSpecificId": "retipool2.nfdomains.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "created": "2025-05-05T16:20:29Z",
+     "updated": "2026-04-22T15:22:35Z",
+     "deactivated": false,
+     "nfdAppId": 2974311667
+    }
+   }
+  },
+  "did:nfd:darthalgo.algo": {
+   "status": 410,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:darthalgo.algo"
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 294,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:22:06Z",
+     "duration": 294,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:darthalgo.algo",
+      "methodSpecificId": "darthalgo.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "deactivated": true,
+     "nfdAppId": 3802180367
+    }
+   }
+  },
+  "did:nfd:botuniverse.algo": {
+   "status": 410,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:botuniverse.algo"
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 284,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:22:07Z",
+     "duration": 284,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:botuniverse.algo",
+      "methodSpecificId": "botuniverse.algo",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "deactivated": true,
+     "nfdAppId": 3362549135
+    }
+   }
+  },
+  "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI",
+       "publicKeyMultibase": "z6MkmkABzkk9ypuGvPo3cVJmGmspdJpxc3QNiiDbS2DQEZmr",
+       "blockchainAccountId": "NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI"
+      }
+     ],
+     "authentication": [
+      "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI#owner"
+     ],
+     "keyAgreement": [
+      {
+       "id": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI#x25519-owner",
+       "type": "X25519KeyAgreementKey2020",
+       "controller": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI",
+       "publicKeyMultibase": "z6LSshXgA88qnoLjdpRaKTviHwSQiWbVRkRtETo9D6gbrdXE"
+      }
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 1,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:21:29Z",
+     "duration": 1,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI",
+      "methodSpecificId": "NRLA7VZ2YV6WOS2LBS3UK25DB463XRSNG63BYNQI6CSGGROFWVQ2EKBQSI",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "deactivated": false
+    }
+   }
+  },
+  "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I": {
+   "status": 200,
+   "result": {
+    "didDocument": {
+     "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/suites/ed25519-2020/v1",
+      "https://w3id.org/security/suites/x25519-2020/v1"
+     ],
+     "id": "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I",
+     "verificationMethod": [
+      {
+       "id": "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I#owner",
+       "type": "Ed25519VerificationKey2020",
+       "controller": "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I",
+       "publicKeyMultibase": "z6MkovNx6d34sUyKXWmAc78UAbucQHRmdhHjZpzUd2WunZVW",
+       "blockchainAccountId": "RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I"
+      }
+     ],
+     "authentication": [
+      "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I#owner"
+     ],
+     "assertionMethod": [
+      "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I#owner"
+     ],
+     "alsoKnownAs": [
+      "did:nfd:nfdomains.algo",
+      "did:nfd:nfdomains.directory.algo"
+     ]
+    },
+    "didResolutionMetadata": {
+     "driverDuration": 304,
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:22:08Z",
+     "duration": 304,
+     "pattern": "^(did:nfd:.+)$",
+     "driverUrl": "http://driver-did-nfd:8080/1.0/identifiers/$1",
+     "did": {
+      "didString": "did:nfd:RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I",
+      "methodSpecificId": "RSV2YCHXA7MWGFTX3WYI7TVGAS5W5XH5M7ZQVXPPRQ7DNTNW36OW2TRR6I",
+      "method": "nfd"
+     }
+    },
+    "didDocumentMetadata": {
+     "deactivated": false
+    }
+   }
+  },
+  "did:nfd:thisdidnotfound4711.algo": {
+   "status": 404,
+   "result": {
+    "didDocument": null,
+    "didResolutionMetadata": {
+     "contentType": "application/did",
+     "retrieved": "2026-12-12T15:22:09Z",
+     "error": {
+      "type": "NOT_FOUND",
+      "title": "The DID or DID document was not found."
+     }
+    },
+    "didDocumentMetadata": {
+     "deactivated": false
+    }
+   }
+  }
+ }
+}

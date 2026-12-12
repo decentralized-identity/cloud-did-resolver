@@ -73,6 +73,8 @@ function bindingFor(
       return env.DRIVER_TZ;
     case "oyd":
       return env.DRIVER_OYD;
+    case "nfd":
+      return env.DRIVER_NFD;
     default:
       return undefined;
   }

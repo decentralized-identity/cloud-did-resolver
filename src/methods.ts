@@ -248,6 +248,15 @@ export const FEATURED_METHODS: MethodMeta[] = [
     local: true,
   },
   {
+    id: "nfd",
+    glyph: "U",
+    probation: true,
+    desc: "Algorand NFD names, read from the NFD Registry on chain",
+    network: "Algorand · NFD Registry",
+    example: "did:nfd:nfdomains.algo",
+    local: true,
+  },
+  {
     id: "ion",
     glyph: "O",
     probation: true,
@@ -373,6 +382,7 @@ export const LOCAL_DRIVER_METHODS = [
   "tz",
   "ion",
   "oyd",
+  "nfd",
 ];
 
 /**
@@ -401,6 +411,7 @@ export const PROBATION_METHODS: Set<string> = new Set([
   "tz",
   "ion",
   "oyd",
+  "nfd",
 ]);
 
 /**
@@ -435,7 +446,6 @@ export function isSupportedMethod(method: string): boolean {
  * routes, plus locally driven methods whose tile is hidden). */
 const UPSTREAM_NETWORKS: Record<string, string> = {
   algo: "Algorand MainNet",
-  nfd: "Algorand NFDomains",
   dht: "Mainline DHT · Pkarr",
 };
 

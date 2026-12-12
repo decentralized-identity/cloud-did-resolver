@@ -34,8 +34,16 @@ export const ROUTE_CHAINS: Record<string, Step[]> = {
   // the did:algo driver the DIF Universal Resolver and Archon run is another
   // implementation, which refuses GoPlausible's DID forms.
   algo: ["goplausible"],
-  // did:nfd: GoPlausible first, then godiddy, then archon.
-  nfd: ["goplausible", "godiddy", "archon"],
+  // did:nfd: ThisDID's port of TxnLab's driver first, then GoPlausible, then
+  // Archon, which runs TxnLab's own driver (owner, 2026-12-12). Godiddy is
+  // left out: it has never resolved did:nfd.
+  nfd: ["local", "goplausible", "archon"],
+  // Methods no upstream resolves: Godiddy and Archon answer them "method not
+  // supported" (checked 2026-12-12), so ThisDID's driver is the only step
+  // (owner, 2026-12-12).
+  dht: ["local"],
+  polygonid: ["local"],
+  xrpl: ["local"],
   // Wave-5 chain methods: archon is the only upstream that resolves them
   // (resolution-verified 2026-08-24) and doubles as the probation verifier,
   // so it outranks godiddy in the fallback order.
@@ -127,6 +135,11 @@ export const UPSTREAM_METHOD_SUPPORT: Partial<
     "iota",
     "tz",
     "empe",
+    // resolution-verified 2026-12-12: did:nfd through TxnLab's driver (its
+    // documents match ThisDID's port apart from documented differences) and
+    // did:peer (the probe's did:peer:0 test DID answered live).
+    "nfd",
+    "peer",
   ]),
   goplausible: GOPLAUSIBLE_METHODS,
   oyd: new Set(["oyd"]),

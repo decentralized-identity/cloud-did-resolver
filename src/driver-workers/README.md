@@ -14,32 +14,33 @@ public routes. They do not select fallbacks or record analytics.
 
 All twenty-four active drivers:
 
-| Binding            | Worker name                | Resolver package                                       | Configuration                                     |
-| ------------------ | -------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
-| `DRIVER_WEB`       | `thisdid-driver-web`       | `@thisdid/web-did-resolver@1.0.0` (fork of `web-did-resolver@2.0.32`) | None                                   |
-| `DRIVER_KEY`       | `thisdid-driver-key`       | `@thisdid/key-did-resolver@1.0.0` (fork of js-did `key-did-resolver@4.0.0`) | None                        |
-| `DRIVER_PKH`       | `thisdid-driver-pkh`       | `@thisdid/pkh-did-resolver@1.0.0` (fork of js-did `pkh-did-resolver@2.0.0`) | None                        |
-| `DRIVER_PEER`      | `thisdid-driver-peer`      | `@thisdid/peer-did-resolver@1.0.0` (forks of `peer-did-resolver@2.0.0` + `did-peer@0.0.22`) | None |
-| `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (fork of `ethr-did-resolver@14.1.2`) | `ALCHEMY_API_KEY` secret + `ETH_RPC_*_BASE_URL` vars |
-| `DRIVER_WEBVH`     | `thisdid-driver-webvh`     | `@thisdid/webvh-did-resolver@1.0.0` (vendored wrapper) | None                                              |
-| `DRIVER_PLC`       | `thisdid-driver-plc`       | `@thisdid/plc-did-resolver@1.0.0` (vendored wrapper)   | `PLC_DIRECTORY_URL` var (default `plc.directory`) |
-| `DRIVER_EBSI`      | `thisdid-driver-ebsi`      | `@cef-ebsi/ebsi-did-resolver@4.1.0`                    | `EBSI_DID_REGISTRY` var (pilot registry)          |
-| `DRIVER_NEAR`      | `thisdid-driver-near`      | `@thisdid/near-did-resolver@1.0.0` (clean-room)        | `NEAR_RPC_*` vars (public defaults)               |
-| `DRIVER_JWK`       | `thisdid-driver-jwk`       | `@thisdid/jwk-did-resolver@1.0.0` (clean-room)         | None (deterministic, offline)                     |
-| `DRIVER_CHEQD`     | `thisdid-driver-cheqd`     | `@thisdid/cheqd-did-resolver@1.0.0` (vendored)         | `CHEQD_RESOLVER_URL` var (official default)       |
-| `DRIVER_DNS`       | `thisdid-driver-dns`       | `@thisdid/dns-did-resolver@1.0.0` (vendored)           | `DOH_URL` var (Cloudflare default)                |
-| `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored)           | `ALCHEMY_API_KEY` secret + `ETH_RPC_MAINNET_BASE_URL` var |
-| `DRIVER_CID`       | `thisdid-driver-cid`       | `@thisdid/cid-did-resolver@1.0.0` (clean-room)         | `CID_GATEKEEPER_URL` var (Archon default)         |
-| `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (clean-room)         | `ALCHEMY_API_KEY` secret + `SOL_RPC_*_BASE_URL` vars |
-| `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (clean-room)       | `ALCHEMY_API_KEY` secret + `IDEN3_RPC_*_BASE_URL` vars |
-| `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` package             | `ALCHEMY_API_KEY` secret + `POLYGONID_RPC_*_BASE_URL` vars |
-| `DRIVER_HEDERA`    | `thisdid-driver-hedera`    | `@thisdid/hedera-did-resolver@1.0.0` (clean-room)      | None (keyless; optional `HEDERA_MIRROR_*` vars)   |
-| `DRIVER_XRPL`      | `thisdid-driver-xrpl`      | `@thisdid/xrpl-did-resolver@1.0.0` (clean-room)        | None (keyless; optional `XRPL_RPC_*` vars)        |
-| `DRIVER_IOTA`      | `thisdid-driver-iota`      | `@thisdid/iota-did-resolver@1.0.0` (clean-room)        | None (keyless; optional `IOTA_RPC_*` vars)        |
-| `DRIVER_EMPE`      | `thisdid-driver-empe`      | `@thisdid/empe-did-resolver@1.0.0` (clean-room)        | Vars per network (`EMPE_RPC_*`; no mainnet yet)   |
-| `DRIVER_DHT`       | `thisdid-driver-dht`       | `@thisdid/dht-did-resolver@1.0.0` (clean-room)         | None (keyless; optional `DHT_RELAY_URLS` var)     |
-| `DRIVER_TZ`        | `thisdid-driver-tz`        | `@thisdid/tz-did-resolver@1.0.0` (clean-room)          | None (keyless; optional `TZ_TZKT_*` vars)         |
-| `DRIVER_ION`       | `thisdid-driver-ion`       | `@thisdid/ion-did-resolver@1.0.0` (clean-room)         | Optional `ION_RESOLUTION_ENDPOINT` (unset)        |
+| Binding            | Worker name                | Resolver package                                                                            | Configuration                                                                                                            |
+| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `DRIVER_WEB`       | `thisdid-driver-web`       | `@thisdid/web-did-resolver@1.0.0` (fork of `web-did-resolver@2.0.32`)                       | None                                                                                                                     |
+| `DRIVER_KEY`       | `thisdid-driver-key`       | `@thisdid/key-did-resolver@1.0.0` (fork of js-did `key-did-resolver@4.0.0`)                 | None                                                                                                                     |
+| `DRIVER_PKH`       | `thisdid-driver-pkh`       | `@thisdid/pkh-did-resolver@1.0.0` (fork of js-did `pkh-did-resolver@2.0.0`)                 | None                                                                                                                     |
+| `DRIVER_PEER`      | `thisdid-driver-peer`      | `@thisdid/peer-did-resolver@1.0.0` (forks of `peer-did-resolver@2.0.0` + `did-peer@0.0.22`) | None                                                                                                                     |
+| `DRIVER_ETHR`      | `thisdid-driver-ethr`      | `@thisdid/ethr-did-resolver@1.0.0` (fork of `ethr-did-resolver@14.1.2`)                     | `ALCHEMY_API_KEY` secret + `ETH_RPC_*_BASE_URL` vars                                                                     |
+| `DRIVER_WEBVH`     | `thisdid-driver-webvh`     | `@thisdid/webvh-did-resolver@1.0.0` (vendored wrapper)                                      | None                                                                                                                     |
+| `DRIVER_PLC`       | `thisdid-driver-plc`       | `@thisdid/plc-did-resolver@1.0.0` (vendored wrapper)                                        | `PLC_DIRECTORY_URL` var (default `plc.directory`)                                                                        |
+| `DRIVER_EBSI`      | `thisdid-driver-ebsi`      | `@cef-ebsi/ebsi-did-resolver@4.1.0`                                                         | `EBSI_DID_REGISTRY` var (pilot registry)                                                                                 |
+| `DRIVER_NEAR`      | `thisdid-driver-near`      | `@thisdid/near-did-resolver@1.0.0` (clean-room)                                             | `NEAR_RPC_*` vars (public defaults)                                                                                      |
+| `DRIVER_JWK`       | `thisdid-driver-jwk`       | `@thisdid/jwk-did-resolver@1.0.0` (clean-room)                                              | None (deterministic, offline)                                                                                            |
+| `DRIVER_CHEQD`     | `thisdid-driver-cheqd`     | `@thisdid/cheqd-did-resolver@1.0.0` (vendored)                                              | `CHEQD_RESOLVER_URL` var (official default)                                                                              |
+| `DRIVER_DNS`       | `thisdid-driver-dns`       | `@thisdid/dns-did-resolver@1.0.0` (vendored)                                                | `DOH_URL` var (Cloudflare default)                                                                                       |
+| `DRIVER_ENS`       | `thisdid-driver-ens`       | `@thisdid/ens-did-resolver@1.0.0` (vendored)                                                | `ALCHEMY_API_KEY` secret + `ETH_RPC_MAINNET_BASE_URL` var                                                                |
+| `DRIVER_CID`       | `thisdid-driver-cid`       | `@thisdid/cid-did-resolver@1.0.0` (clean-room)                                              | `CID_GATEKEEPER_URL` var (Archon default)                                                                                |
+| `DRIVER_SOL`       | `thisdid-driver-sol`       | `@thisdid/sol-did-resolver@1.0.0` (clean-room)                                              | `ALCHEMY_API_KEY` secret + `SOL_RPC_*_BASE_URL` vars                                                                     |
+| `DRIVER_IDEN3`     | `thisdid-driver-iden3`     | `@thisdid/iden3-did-resolver@1.0.0` (clean-room)                                            | `ALCHEMY_API_KEY` secret + `IDEN3_RPC_*_BASE_URL` vars                                                                   |
+| `DRIVER_POLYGONID` | `thisdid-driver-polygonid` | same `@thisdid/iden3-did-resolver` package                                                  | `ALCHEMY_API_KEY` secret + `POLYGONID_RPC_*_BASE_URL` vars                                                               |
+| `DRIVER_HEDERA`    | `thisdid-driver-hedera`    | `@thisdid/hedera-did-resolver@1.0.0` (clean-room)                                           | None (keyless; optional `HEDERA_MIRROR_*` vars)                                                                          |
+| `DRIVER_XRPL`      | `thisdid-driver-xrpl`      | `@thisdid/xrpl-did-resolver@1.0.0` (clean-room)                                             | None (keyless; optional `XRPL_RPC_*` vars)                                                                               |
+| `DRIVER_IOTA`      | `thisdid-driver-iota`      | `@thisdid/iota-did-resolver@1.0.0` (clean-room)                                             | None (keyless; optional `IOTA_RPC_*` vars)                                                                               |
+| `DRIVER_EMPE`      | `thisdid-driver-empe`      | `@thisdid/empe-did-resolver@1.0.0` (clean-room)                                             | Vars per network (`EMPE_RPC_*`; no mainnet yet)                                                                          |
+| `DRIVER_DHT`       | `thisdid-driver-dht`       | `@thisdid/dht-did-resolver@1.0.0` (clean-room)                                              | None (keyless; optional `DHT_RELAY_URLS` var)                                                                            |
+| `DRIVER_TZ`        | `thisdid-driver-tz`        | `@thisdid/tz-did-resolver@1.0.0` (clean-room)                                               | None (keyless; optional `TZ_TZKT_*` vars)                                                                                |
+| `DRIVER_ION`       | `thisdid-driver-ion`       | `@thisdid/ion-did-resolver@1.0.0` (clean-room)                                              | Optional `ION_RESOLUTION_ENDPOINT` (unset)                                                                               |
+| `DRIVER_NFD`       | `thisdid-driver-nfd`       | `@thisdid/nfd-did-resolver@1.0.0` (ported from TxnLab's driver)                             | None (keyless; `NFD_ALGOD_URL` is a public node; optional `NFD_ALGOD_TOKEN` secret, `NFD_REGISTRY_ID`, `NFD_TIMEOUT_MS`) |
 
 Every entrypoint registers a DIF `getResolver()` package directly. All but one consume
 ThisDID-custodied `@thisdid/*` packages vendored under `vendor/` (the exception is `ebsi`,

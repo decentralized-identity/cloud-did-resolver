@@ -144,6 +144,12 @@ const CANARIES: { step: Step; did: string }[] = [
     step: "local",
     did: "did:xrpl:0:r9BUM9z14j7bLFzQHRfurWNdNKYSABdGtE",
   },
+  // did:nfd — nfdomains.algo, TxnLab's own NFD and the DIF Universal
+  // Resolver's test DID, read from a public Algorand algod node (keyless).
+  {
+    step: "local",
+    did: "did:nfd:nfdomains.algo",
+  },
   // did:iota — a production Identity object on Rebased mainnet (Turingcerts'
   // domain-linkage DID), read from the public fullnode (keyless).
   {

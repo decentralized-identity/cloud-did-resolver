@@ -580,7 +580,7 @@ const PROVIDERS = [
     by: "GoPlausible",
     glyph: "G",
     color: "var(--twist)",
-    desc: "Algorand-native resolver worker, the one authority for did:algo: ThisDID routes did:algo here only, and did:nfd here first, then falls back to godiddy & archon.",
+    desc: "Algorand-native resolver worker, the one authority for did:algo: ThisDID routes did:algo here only, and asks it for did:nfd after ThisDID's own driver, with Archon as the last fallback.",
     resolver: "goplausible.xyz",
     href: "https://goplausible.com",
   },
