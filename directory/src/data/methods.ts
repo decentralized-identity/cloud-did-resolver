@@ -372,7 +372,7 @@ export const CURATED: Record<string, CuratedMethod> = {
   algo: {
     status: "excluded",
     statusReason:
-      "Served natively by the GoPlausible resolver (goplausible-first chain).",
+      "Served only by the GoPlausible resolver, the method's one authority (no fallback).",
     summary:
       "Algorand address DIDs, resolved by the Algorand-native GoPlausible route.",
     lastReviewed: "2026-08-23",

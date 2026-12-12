@@ -72,7 +72,8 @@ describe("profile assembly", () => {
   it("keeps real routing chains, even for no-go catalog members", () => {
     expect(byId.get("web")?.chain).toEqual(["ThisDID", "godiddy", "archon"]);
     expect(byId.get("iden3")?.chain).toEqual(["ThisDID", "archon", "godiddy"]);
-    expect(byId.get("algo")?.chain).toEqual([
+    expect(byId.get("algo")?.chain).toEqual(["GoPlausible"]);
+    expect(byId.get("nfd")?.chain).toEqual([
       "GoPlausible",
       "godiddy",
       "archon",

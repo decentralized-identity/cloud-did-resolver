@@ -375,7 +375,10 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   (`goplausible.xyz/api/1.0/identifiers`), the Algorand-native resolver. It serves `did:algo`
   and `did:nfd` **only** (since 2026-09-10 it has no fallback for other methods), and ThisDID
   never sends it any other DID: `chainFor()` drops the step for every other method and the step
-  runner refuses it even from a misconfigured chain. Open, no key.
+  runner refuses it even from a misconfigured chain. For `did:algo` it is the only step (since
+  2026-12-12): GoPlausible's resolver is the method's one authority, so its not-found and other
+  verdicts are final, an outage is answered as unavailable (503), and no other resolver's document
+  is served. Open, no key.
 - **`godiddy`** — routed to the [Godiddy](https://godiddy.com) Universal Resolver
   (`api.godiddy.com`, by Danube Tech). **Requires an API key** (`Authorization: Bearer`).
 - **`archon`** — routed to the [Archon](https://archon.technology) Universal Resolver
@@ -434,7 +437,8 @@ did:iden3 · cid · iota · tz · empe   any other method (did:web, did:indy, �
 | `web`, `key`, `pkh`, `peer`, `ethr`, `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `sol`, `polygonid`, `hedera`, `xrpl`, `dht`, `ion` | **TypeScript DID Resolver** → Godiddy → Archon       |
 | `iden3`, `cid`, `iota`, `tz`, `empe`                                                                                                                  | **TypeScript DID Resolver** → Archon → Godiddy       |
 | `oyd`                                                                                                                                                 | **TypeScript DID Resolver** → OYD → Godiddy → Archon |
-| `algo`, `nfd`                                                                                                                                         | **GoPlausible** → Godiddy → Archon                   |
+| `algo`                                                                                                                                                | **GoPlausible** only (the method's one authority)    |
+| `nfd`                                                                                                                                                 | **GoPlausible** → Godiddy → Archon                   |
 | _all others_ (long tail)                                                                                                                              | Godiddy → Archon (no local driver)                   |
 
 The first three rows are the twenty-five methods with implemented local TypeScript drivers (this table

@@ -32,11 +32,8 @@ describe("MCP endpoint handler", () => {
     );
     const text = (response?.result as { content: Array<{ text: string }> })
       .content[0].text;
-    expect(JSON.parse(text).chain).toEqual([
-      "goplausible",
-      "godiddy",
-      "archon",
-    ]);
+    // did:algo has GoPlausible's resolver as its only route (owner, 2026-12-12).
+    expect(JSON.parse(text).chain).toEqual(["goplausible"]);
   });
 
   it("does not respond to JSON-RPC notifications", async () => {

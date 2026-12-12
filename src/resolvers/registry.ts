@@ -28,8 +28,13 @@ export const ROUTE_CHAINS: Record<string, Step[]> = {
   // cid: ThisDID's chain-verifying driver first (probation-checked against
   // archon's cid Gatekeeper), then archon, then godiddy.
   cid: ["local", "archon", "godiddy"],
-  // Algorand-anchored methods: GoPlausible first, then godiddy, then archon.
-  algo: ["goplausible", "godiddy", "archon"],
+  // did:algo: GoPlausible's resolver is the method's one authority, so it is
+  // the only step (owner, 2026-12-12). Its verdicts are final, an outage is
+  // providersUnavailable (503), and no other resolver's document is served:
+  // the did:algo driver the DIF Universal Resolver and Archon run is another
+  // implementation, which refuses GoPlausible's DID forms.
+  algo: ["goplausible"],
+  // did:nfd: GoPlausible first, then godiddy, then archon.
   nfd: ["goplausible", "godiddy", "archon"],
   // Wave-5 chain methods: archon is the only upstream that resolves them
   // (resolution-verified 2026-08-24) and doubles as the probation verifier,

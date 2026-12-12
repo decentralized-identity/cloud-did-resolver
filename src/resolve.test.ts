@@ -395,7 +395,7 @@ describe("resolveDid", () => {
   });
 
   it("falls through a rate-limited provider to the next chain step", async () => {
-    const doc = { id: "did:algo:abc" };
+    const doc = { id: "did:nfd:abc.algo" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -408,7 +408,7 @@ describe("resolveDid", () => {
           : new Response("slow down", { status: 429 }),
       ),
     );
-    const result = await resolveDid("did:algo:abc", env);
+    const result = await resolveDid("did:nfd:abc.algo", env);
     expect(result.didDocument).toEqual(doc);
     expect(result.didResolutionMetadata.provider).toBe("archon");
     expect(result.didResolutionMetadata.attempted).toEqual([
@@ -442,7 +442,7 @@ describe("resolveDid", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await resolveDid("did:algo:requested", env);
+    await resolveDid("did:nfd:requested.algo", env);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -453,7 +453,7 @@ describe("resolveDid", () => {
         async () =>
           new Response(
             JSON.stringify({
-              id: "did:algo:requested",
+              id: "did:nfd:requested.algo",
               padding: "x".repeat(1024 * 1024),
             }),
             { headers: { "content-type": "application/json" } },
@@ -461,7 +461,7 @@ describe("resolveDid", () => {
       ),
     );
 
-    const result = await resolveDid("did:algo:requested", env);
+    const result = await resolveDid("did:nfd:requested.algo", env);
     expect(result.didResolutionMetadata.attempts).toHaveLength(3);
     expect(
       result.didResolutionMetadata.attempts?.every(
@@ -1026,6 +1026,67 @@ describe("GoPlausible serves did:algo and did:nfd only (2026-09-10)", () => {
       expect(chainFor(method), method).not.toContain("goplausible");
     }
     expect(chainFor("not-a-catalogued-method")).not.toContain("goplausible");
+  });
+
+  // Owner, 2026-12-12: GoPlausible's resolver is did:algo's one authority, so
+  // no other resolver is asked, after a verdict or an outage.
+  it("routes did:algo to GoPlausible only", () => {
+    expect(chainFor("algo")).toEqual(["goplausible"]);
+  });
+
+  it("answers GoPlausible's did:algo notFound without asking another resolver", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(input instanceof Request ? input.url : String(input));
+        return Response.json(
+          {
+            didResolutionMetadata: {
+              error: {
+                type: "https://www.w3.org/ns/did#NOT_FOUND",
+                title: "DID not found",
+              },
+            },
+            didDocument: null,
+            didDocumentMetadata: {},
+          },
+          { status: 404 },
+        );
+      }),
+    );
+    const result = await resolveDid("did:algo:mainnet:app:999999999999", env);
+    expect(result.didDocument).toBeNull();
+    expect(result.didResolutionMetadata.error).toBe("notFound");
+    expect(result.didResolutionMetadata.attempted).toEqual(["goplausible"]);
+    expect(urls).toHaveLength(1);
+    expect(urls[0].startsWith("https://goplausible.test")).toBe(true);
+  });
+
+  it("answers a did:algo outage as unavailable, without another resolver's document", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : String(input);
+        urls.push(url);
+        // Only GoPlausible fails; any other resolver would answer a document.
+        return url.startsWith("https://goplausible.test")
+          ? new Response("bad gateway", { status: 502 })
+          : Response.json({
+              didResolutionMetadata: {},
+              didDocument: { id: "did:algo:mainnet:app:1" },
+              didDocumentMetadata: {},
+            });
+      }),
+    );
+    const result = await resolveDid("did:algo:mainnet:app:1", env);
+    expect(result.didDocument).toBeNull();
+    expect(result.didResolutionMetadata.error).toBe("providersUnavailable");
+    expect(result.didResolutionMetadata.attempted).toEqual(["goplausible"]);
+    expect(urls.every((u) => u.startsWith("https://goplausible.test"))).toBe(
+      true,
+    );
   });
 
   it("drops a misconfigured goplausible step for another method without sending a request", async () => {
