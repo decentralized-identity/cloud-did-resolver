@@ -780,12 +780,12 @@ JSON-RPC batch requests are intentionally unsupported; notifications return HTTP
 resolver to AI agents / MCP clients as callable tools — point any MCP-compatible agent at
 `https://thisdid.com/mcp`:
 
-| Tool                  | Description                                                                                        | Args                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `resolve_did`         | Resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. | `did`; optional `versionId`, `versionTime`, `accept` |
-| `list_did_methods`    | List configured DID method routes and featured methods.                                            | —                                                    |
-| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method.       | `method`                                             |
-| `get_resolver_health` | Report resolver service status.                                                                    | —                                                    |
+| Tool                  | Description                                                                                        | Args                                                                                                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resolve_did`         | Resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. | `did`; optional `versionId`, `versionTime`, `versionNumber` (did:webvh), `versionSequence` (did:cid), `state` and `gist` (did:iden3, did:polygonid), `noCache` (boolean), `accept`. The options are checked like the HTTP binding's query parameters. |
+| `list_did_methods`    | List configured DID method routes and featured methods.                                            | —                                                                                                                                                                                                                                                     |
+| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method.       | `method`                                                                                                                                                                                                                                              |
+| `get_resolver_health` | Report resolver service status.                                                                    | —                                                                                                                                                                                                                                                     |
 
 ### Analytics (`/analytics`)
 

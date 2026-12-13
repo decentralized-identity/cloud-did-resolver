@@ -10,7 +10,9 @@ import {
   CAPABILITIES_KEY,
   capabilityKey,
   resetCapabilityCache,
+  UPSTREAM_OPTION_CAPABILITIES,
   type CapabilitySnapshot,
+  type OptionCapability,
 } from "./resolvers/capabilities";
 import type { Env } from "./types";
 
@@ -281,6 +283,30 @@ describe("resolution options (D20, D21)", () => {
     );
   });
 
+  it("refuses noCache for a method without a ThisDID driver, saying bypassing caches is not permitted (§10.2)", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const result = await resolveDid(
+      "did:indy:indicio:FHWCtLxHGcf2oeFrQLRuM5",
+      baseEnv,
+      undefined,
+      { noCache: ["true"] },
+    );
+    expect(result.didResolutionMetadata.error).toBe("featureNotSupported");
+    expect(result.didResolutionMetadata.message).toMatch(
+      /Bypassing caches \(noCache\) is not permitted for did:indy.*Resolve again without noCache\./,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    // When another option is what no route can honour, the general message stays.
+    const both = await resolveDid(
+      "did:indy:indicio:FHWCtLxHGcf2oeFrQLRuM5",
+      baseEnv,
+      undefined,
+      { noCache: ["true"], versionId: ["1"] },
+    );
+    expect(both.didResolutionMetadata.error).toBe("featureNotSupported");
+  });
+
   it("serves noCache=true from ThisDID's own driver only, and ignores noCache=false", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
@@ -296,5 +322,78 @@ describe("resolution options (D20, D21)", () => {
     });
     expect(plain.didResolutionMetadata.chain).toBe("local→godiddy→archon");
     expect(key.bodies[1]).not.toHaveProperty("options");
+  });
+});
+
+describe("mismatch evidence carries the request's options (step 0 guarantee G6, owner's go 2026-12-12)", () => {
+  it("records a versioned request's options with its core mismatch", async () => {
+    // No upstream is declared for did:webvh's versionId today; declare one for
+    // this test only, confirmed in the snapshot, so the probation check runs.
+    const capability: OptionCapability = {
+      step: "godiddy",
+      method: "webvh",
+      option: "versionId",
+      evidence: "test",
+      contract: { did: WEBVH, value: "999" },
+    };
+    const capabilities = UPSTREAM_OPTION_CAPABILITIES as OptionCapability[];
+    capabilities.push(capability);
+    try {
+      const doc = (key: string) => ({
+        id: WEBVH,
+        verificationMethod: [
+          {
+            id: `${WEBVH}#key-1`,
+            type: "Multikey",
+            controller: WEBVH,
+            publicKeyMultibase: key,
+          },
+        ],
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json({
+            didResolutionMetadata: {},
+            didDocument: doc("zUpstreamKey"),
+            didDocumentMetadata: {},
+          }),
+        ),
+      );
+      const snapshot: CapabilitySnapshot = {
+        v: 1,
+        updatedTs: Date.now(),
+        checks: {
+          [capabilityKey("godiddy", "webvh", "versionId")]: {
+            ok: true,
+            at: Date.now(),
+            detail: "test",
+          },
+        },
+      };
+      const webvh = recordingDriver("webvh", doc("zLocalKey"));
+      const onMismatch = vi.fn();
+      const result = await resolveDid(
+        WEBVH,
+        {
+          ...baseEnv,
+          DRIVER_WEBVH: webvh.binding,
+          STATS_KV: kvWith(snapshot),
+        } as Env,
+        { onMismatch },
+        { versionId: ["2-QmVersion"] },
+      );
+      expect(result.didResolutionMetadata.verification).toMatchObject({
+        status: "mismatch",
+        provider: "godiddy",
+      });
+      expect(onMismatch).toHaveBeenCalledOnce();
+      expect(onMismatch.mock.calls[0][0]).toMatchObject({
+        did: WEBVH,
+        options: { versionId: "2-QmVersion" },
+      });
+    } finally {
+      capabilities.splice(capabilities.indexOf(capability), 1);
+    }
   });
 });

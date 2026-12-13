@@ -13,5 +13,8 @@ CREATE TABLE IF NOT EXISTS verification_mismatches (
   local_document TEXT,           -- JSON, bounded
   upstream_document TEXT         -- JSON, bounded
 );
+-- `options TEXT` (the request's resolution options as JSON, NULL when none; step 0 guarantee G6, 2026-12-12)
+-- is added by the Worker's schema self-heal (ensureMismatchSchema in src/analytics.ts), like the
+-- `resolutions` columns above.
 
 CREATE INDEX IF NOT EXISTS idx_vmismatch_ts ON verification_mismatches (ts);

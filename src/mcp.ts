@@ -48,7 +48,30 @@ const TOOLS = [
         versionTime: {
           type: "string",
           description:
-            "Resolve the version valid at this time, YYYY-MM-DDThh:mm:ssZ (UTC), for methods that support it.",
+            "Resolve the version valid at this time, YYYY-MM-DDThh:mm:ssZ (UTC), for methods that support it. Not with versionId.",
+        },
+        versionNumber: {
+          type: "string",
+          description: "did:webvh only: a positive integer version number.",
+        },
+        versionSequence: {
+          type: "string",
+          description: "did:cid only: a non-negative integer sequence number.",
+        },
+        state: {
+          type: "string",
+          description:
+            "did:iden3 and did:polygonid only: resolve at this committed identity state, 64 hexadecimal digits (little-endian, as the document's info.state), optionally prefixed 0x.",
+        },
+        gist: {
+          type: "string",
+          description:
+            "did:iden3 and did:polygonid only: resolve under this GIST root, 64 hexadecimal digits (little-endian, as the document's global.root), optionally prefixed 0x. Not with state.",
+        },
+        noCache: {
+          type: "boolean",
+          description:
+            "true asks for a resolution without caches (DID Resolution §10.2), answered only by ThisDID's own drivers. false is the default.",
         },
         accept: {
           type: "string",
@@ -108,6 +131,23 @@ const toolText = (value: unknown, isError = false) => ({
 const ACCEPTED = new Set(["application/did+ld+json", "application/did+json"]);
 
 /**
+ * The resolution options resolve_did takes as string arguments: every option
+ * the HTTP binding accepts as a query parameter (src/options.ts, the D20
+ * tables in src/methods.ts and src/resolvers/capabilities.ts), except
+ * `noCache`, which is a boolean here. They go through the same checks as a
+ * query string, so the answers are the binding's (FEATURE_NOT_SUPPORTED,
+ * INVALID_OPTIONS).
+ */
+export const MCP_STRING_OPTIONS = [
+  "versionId",
+  "versionTime",
+  "versionNumber",
+  "versionSequence",
+  "state",
+  "gist",
+] as const;
+
+/**
  * resolve_did: the same resolution as the HTTP binding, with the options as
  * tool arguments (Phase 1, D20) and the result in its public form (D16).
  */
@@ -119,7 +159,7 @@ async function resolveTool(args: Record<string, unknown>, env: Env) {
     );
   }
   const query: Record<string, string[]> = {};
-  for (const name of ["versionId", "versionTime"] as const) {
+  for (const name of MCP_STRING_OPTIONS) {
     const value = args[name];
     if (value === undefined) continue;
     if (typeof value !== "string") {
@@ -129,6 +169,15 @@ async function resolveTool(args: Record<string, unknown>, env: Env) {
       );
     }
     query[name] = [value];
+  }
+  if (args.noCache !== undefined) {
+    if (typeof args.noCache !== "boolean") {
+      return toolText(
+        { error: problemFor("invalidOptions", "noCache must be a boolean.") },
+        true,
+      );
+    }
+    query.noCache = [String(args.noCache)];
   }
   const accept = args.accept;
   if (

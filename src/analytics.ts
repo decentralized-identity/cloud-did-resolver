@@ -668,10 +668,25 @@ async function ensureMismatchSchema(db: D1Database): Promise<void> {
         provider TEXT,
         reason TEXT,
         local_document TEXT,
-        upstream_document TEXT
+        upstream_document TEXT,
+        options TEXT
       )`,
     )
     .run();
+  // Tables created before `options` existed (step 0 guarantee G6, 2026-12-12):
+  // CREATE TABLE IF NOT EXISTS does not add columns.
+  const info = await db
+    .prepare("PRAGMA table_info(verification_mismatches)")
+    .all<{ name: string }>();
+  if (!info.results.some((r) => r.name === "options")) {
+    try {
+      await db
+        .prepare("ALTER TABLE verification_mismatches ADD COLUMN options TEXT")
+        .run();
+    } catch {
+      // column added concurrently by another isolate — fine
+    }
+  }
   await db
     .prepare(
       "CREATE INDEX IF NOT EXISTS idx_vmismatch_ts ON verification_mismatches (ts)",
@@ -729,6 +744,8 @@ export async function recordMismatch(
     reason: string;
     localDocument: unknown;
     upstreamDocument: unknown;
+    /** The request's resolution options; stored as JSON, NULL when none. */
+    options?: Record<string, string>;
   },
 ): Promise<void> {
   try {
@@ -740,8 +757,8 @@ export async function recordMismatch(
     ]);
     await env.DB.prepare(
       `INSERT INTO verification_mismatches
-        (ts, did, method, provider, reason, local_document, upstream_document)
-       VALUES (?,?,?,?,?,?,?)`,
+        (ts, did, method, provider, reason, local_document, upstream_document, options)
+       VALUES (?,?,?,?,?,?,?,?)`,
     )
       .bind(
         Date.now(),
@@ -751,6 +768,9 @@ export async function recordMismatch(
         record.reason,
         localEvidence,
         upstreamEvidence,
+        record.options && Object.keys(record.options).length > 0
+          ? JSON.stringify(record.options)
+          : null,
       )
       .run();
   } catch {

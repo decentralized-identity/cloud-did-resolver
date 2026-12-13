@@ -3,6 +3,7 @@
  * local + redundant upstreams in a method-specific order), and returns the first
  * successful result annotated with ThisDID route metadata for the UI banner.
  */
+import { normalizeDocumentMetadata } from "./document-metadata";
 import { parse, type DIDResolutionResult } from "did-resolver";
 import { isDid, isDidOrDidUrl } from "./did-syntax";
 import { DID_URL_NOT_A_DID } from "./did-errors";
@@ -328,6 +329,11 @@ function finalize(
       : { via: upstreamBase(attempt.step, ctx.env, ctx.method) }),
     ...(verification ? { verification } : {}),
   };
+  // DID Resolution §3.1/§4.3: datetimes in UTC without fractions, versionIds
+  // as strings, whichever step answered (src/document-metadata.ts).
+  normalizeDocumentMetadata(
+    result.didDocumentMetadata as Record<string, unknown> | undefined,
+  );
   if (result.didDocumentMetadata?.deactivated === true) {
     // D19 (DID Resolution §4.4): a deactivated DID has no document, and
     // deactivation is not an error. No document, so no contentType either.
@@ -587,6 +593,7 @@ async function resolveWithVerification(
       reason: decision.reason,
       localDocument: scrubAlchemyDeep(local.result.didDocument),
       upstreamDocument: scrubAlchemyDeep(upstream.result.didDocument),
+      options: ctx.options,
     });
     return finalize(decision.serve === "local" ? local : upstream, ctx, {
       status: "mismatch",
@@ -705,9 +712,20 @@ async function resolveDidInner(
       now,
     ).filter((step) => step !== "local" || localHonours(method, optionNames));
     if (chain.length === 0) {
+      // DID Resolution §10.2: a refused noCache must make clear that bypassing
+      // the cache was not permitted, so the caller can resolve without it.
+      const others = optionNames.filter((name) => name !== "noCache");
+      const onlyNoCacheBlocks =
+        others.length < optionNames.length &&
+        (others.length === 0 ||
+          stepsForOptions(planned, method, others, capabilities, now).filter(
+            (step) => step !== "local" || localHonours(method, others),
+          ).length > 0);
       return errorResult(
         "featureNotSupported",
-        `No route for did:${method} can honour ${optionNames.join(", ")} at present.`,
+        onlyNoCacheBlocks
+          ? `Bypassing caches (noCache) is not permitted for did:${method}: ThisDID honours noCache only through its own drivers, which keep no document cache, and none can answer this method now. Resolve again without noCache.`
+          : `No route for did:${method} can honour ${optionNames.join(", ")} at present.`,
       );
     }
   }

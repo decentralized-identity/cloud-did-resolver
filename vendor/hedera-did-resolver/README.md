@@ -86,7 +86,8 @@ Worker uses, so one `.dev.vars` file drives both:
 Fixtures are the raw HCS messages of
 `did:hedera:testnet:zHirM7oP62rzBmw4oSbWZTSeTLzb9zrDTfQa1cdMBWCPp_0.0.7280148` captured live
 from the public testnet mirror; the suite reproduces Archon's reference document byte-for-byte
-(including created/updated millisecond metadata), rejects forged and flooded histories, and
+(its created/updated metadata to the second, since DID Resolution v1.0 §3.1 allows no sub-second
+precision; the reference writes milliseconds), rejects forged and flooded histories, and
 exercises the shape-validation rules with events validly signed by a test-controlled root key.
 
 ## Exit criteria

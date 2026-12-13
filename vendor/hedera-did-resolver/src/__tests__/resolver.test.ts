@@ -52,9 +52,11 @@ describe("did:hedera resolution (live testnet captures)", () => {
     const result = await resolve(TESTNET_DID);
     expect(result.didResolutionMetadata.error).toBeUndefined();
     expect(result.didDocument).toEqual(REFERENCE_DOCUMENT);
+    // Archon's reference writes 2025-11-18T15:28:50.626Z and …54.734Z; DID
+    // Resolution v1.0 §3.1 allows no sub-second precision in metadata.
     expect(result.didDocumentMetadata).toEqual({
-      created: "2025-11-18T15:28:50.626Z",
-      updated: "2025-11-18T15:28:54.734Z",
+      created: "2025-11-18T15:28:50Z",
+      updated: "2025-11-18T15:28:54Z",
       deactivated: false,
     });
   });

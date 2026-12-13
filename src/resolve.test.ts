@@ -601,6 +601,8 @@ describe("probation verification", () => {
       method: "webvh",
       provider: "godiddy",
       reason: "coreMismatch",
+      // G6: the request's options travel with the evidence; none here.
+      options: {},
     });
   });
 

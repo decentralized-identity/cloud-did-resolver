@@ -370,7 +370,7 @@ export function openApiSpec(origin: string) {
             "Streamable-HTTP **MCP** endpoint that exposes the resolver to AI agents / MCP clients " +
             "as callable tools. Point any MCP-compatible agent at this URL.\n\n" +
             "**Tools**\n" +
-            "- `resolve_did` — resolve a W3C DID to its DID document with routing & resolution metadata. Args: `did`.\n" +
+            "- `resolve_did` — resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. Args: `did`; optional `versionId`, `versionTime`, `versionNumber` (did:webvh), `versionSequence` (did:cid), `state` and `gist` (did:iden3, did:polygonid), `noCache` (boolean), `accept` — checked like the query parameters of `GET /1.0/identifiers/{did}`.\n" +
             "- `list_did_methods` — list configured DID method routes and featured methods.\n" +
             "- `describe_routing` — return the ordered fallback chain (ThisDID / godiddy / archon) for a method. Args: `method`.\n" +
             "- `get_resolver_health` — report resolver service status.\n\n" +

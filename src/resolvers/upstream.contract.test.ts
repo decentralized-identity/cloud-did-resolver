@@ -159,4 +159,22 @@ describe("registered upstream error codes (G5)", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.failure.error).toBe("invalidDidDocument");
   });
+
+  it("refuses an answer whose document is another DID's (DID Resolution §4: id MUST equal the DID resolved)", async () => {
+    for (const id of ["did:ebsi:zOther", undefined]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json({
+            didResolutionMetadata: {},
+            didDocument: id === undefined ? { verificationMethod: [] } : { id },
+            didDocumentMetadata: {},
+          }),
+        ),
+      );
+      const result = await fetchUpstream("did:ebsi:zTest", "https://u.test");
+      expect(result.ok, String(id)).toBe(false);
+      if (!result.ok) expect(result.failure.error).toBe("invalidDidDocument");
+    }
+  });
 });

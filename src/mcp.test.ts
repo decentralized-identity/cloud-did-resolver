@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleMcp } from "./mcp";
+import { handleMcp, MCP_STRING_OPTIONS, MCP_TOOLS } from "./mcp";
+import { LOCAL_DRIVER_OPTIONS } from "./methods";
+import { COMMON_OPTIONS } from "./options";
+import { UPSTREAM_OPTION_CAPABILITIES } from "./resolvers/capabilities";
 import type { Env } from "./types";
 
 const env = {} as Env;
@@ -135,5 +138,127 @@ describe("resolve_did (Phase 1: D15, D16, D18, D20)", () => {
       "https://www.w3.org/ns/did#REPRESENTATION_NOT_SUPPORTED",
     );
     expect(body.didDocument).toBeNull();
+  });
+});
+
+describe("resolve_did takes every option the HTTP binding accepts (owner's go, 2026-12-12)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const call = async (args: Record<string, unknown>, callEnv: Env) => {
+    const response = await handleMcp(
+      {
+        jsonrpc: "2.0",
+        id: 10,
+        method: "tools/call",
+        params: { name: "resolve_did", arguments: args },
+      },
+      callEnv,
+    );
+    const result = response?.result as {
+      content: Array<{ text: string }>;
+      isError: boolean;
+    };
+    return {
+      isError: result.isError,
+      body: JSON.parse(result.content[0].text),
+    };
+  };
+
+  /** A driver binding that records the requests it receives. */
+  const recordingDriver = (method: string, id: string) => {
+    const bodies: Array<Record<string, unknown>> = [];
+    return {
+      bodies,
+      binding: {
+        fetch: async (_url: string, init?: RequestInit) => {
+          bodies.push(JSON.parse(String(init?.body)));
+          return Response.json({
+            protocol: 1,
+            result: {
+              didResolutionMetadata: {},
+              didDocument: { id },
+              didDocumentMetadata: {},
+            },
+            driver: {
+              method,
+              packageName: "test",
+              packageVersion: "0",
+              durationMs: 1,
+            },
+          });
+        },
+      },
+    };
+  };
+
+  it("lists every option some route can honour, so the two surfaces cannot drift", () => {
+    const properties = Object.keys(
+      (MCP_TOOLS[0].inputSchema as { properties: Record<string, unknown> })
+        .properties,
+    );
+    const every = new Set([
+      ...COMMON_OPTIONS,
+      ...Object.values(LOCAL_DRIVER_OPTIONS).flat(),
+      ...UPSTREAM_OPTION_CAPABILITIES.map((c) => c.option),
+    ]);
+    for (const option of every) expect(properties, option).toContain(option);
+    for (const option of MCP_STRING_OPTIONS) expect(every).toContain(option);
+  });
+
+  it("hands did:iden3's state and did:webvh's versionNumber to ThisDID's drivers", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const IDEN3 =
+      "did:iden3:polygon:main:wpaFHwfPYjVnimeX1gSxvxonmQ1NG66AcAPPbDWn8";
+    const state =
+      "8f3b7c63e9a3a0f6eb8ab3a3fb3a3a3f0d5b5b5b5b5b5b5b5b5b5b5b5b5b5b05";
+    const iden3 = recordingDriver("iden3", IDEN3);
+    const first = await call({ did: IDEN3, state }, {
+      DRIVER_IDEN3: iden3.binding,
+    } as unknown as Env);
+    expect(first.isError).toBe(false);
+    expect(iden3.bodies[0]).toMatchObject({ did: IDEN3, options: { state } });
+
+    const WEBVH = `did:webvh:Qm${"U".repeat(44)}:example.com`;
+    const webvh = recordingDriver("webvh", WEBVH);
+    const second = await call({ did: WEBVH, versionNumber: "2" }, {
+      DRIVER_WEBVH: webvh.binding,
+    } as unknown as Env);
+    expect(second.isError).toBe(false);
+    expect(webvh.bodies[0]).toMatchObject({ options: { versionNumber: "2" } });
+  });
+
+  it("answers like the HTTP binding: an option the method lacks, and a malformed noCache", async () => {
+    const KEY = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
+    for (const option of [
+      "state",
+      "gist",
+      "versionNumber",
+      "versionSequence",
+    ]) {
+      const { isError, body } = await call({ did: KEY, [option]: "1" }, env);
+      expect(isError, option).toBe(true);
+      expect(body.didResolutionMetadata.error.type, option).toBe(
+        "https://www.w3.org/ns/did#FEATURE_NOT_SUPPORTED",
+      );
+    }
+    const notBoolean = await call({ did: KEY, noCache: "true" }, env);
+    expect(notBoolean.isError).toBe(true);
+    expect(notBoolean.body.error.type).toBe(
+      "https://www.w3.org/ns/did#INVALID_OPTIONS",
+    );
+  });
+
+  it("sends noCache=true to ThisDID's own driver only", async () => {
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const KEY = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
+    const key = recordingDriver("key", KEY);
+    const { isError } = await call({ did: KEY, noCache: true }, {
+      DRIVER_KEY: key.binding,
+      GODIDDY_RESOLVER: "https://godiddy.test",
+    } as unknown as Env);
+    expect(isError).toBe(false);
+    expect(key.bodies[0]).toMatchObject({ options: { noCache: "true" } });
+    expect(upstream).not.toHaveBeenCalled();
   });
 });

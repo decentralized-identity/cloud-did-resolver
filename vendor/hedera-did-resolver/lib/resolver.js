@@ -88,9 +88,13 @@ function ed25519Multibase(key) {
     prefixed.set(key, 2);
     return "z" + base58Encode(prefixed);
 }
-/** Mirror timestamps carry microseconds; documents use millisecond Z form. */
-function toMillisZ(timestamp) {
-    const match = timestamp.match(/^(.+?\.\d{3})\d*Z?$/);
+/**
+ * DID Resolution v1.0 §3.1: metadata timestamps are UTC "without sub-second
+ * decimal precision". A topic message's `timestamp` (the did:hedera message
+ * format) carries milliseconds, so `created` and `updated` keep whole seconds.
+ */
+function toSecondsZ(timestamp) {
+    const match = timestamp.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?Z$/);
     return match ? `${match[1]}Z` : timestamp;
 }
 /** The only relationship property names DID Core defines — a signed event
@@ -276,7 +280,7 @@ export function getResolver(options) {
         catch {
             return;
         }
-        const timestamp = toMillisZ(String(message.timestamp ?? ""));
+        const timestamp = toSecondsZ(String(message.timestamp ?? ""));
         const operation = message.operation;
         if (operation === "delete") {
             state.methods.clear();

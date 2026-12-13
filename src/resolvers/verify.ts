@@ -61,6 +61,12 @@ export interface MismatchRecord {
   localDocument: DIDDocument | null;
   upstreamDocument: DIDDocument | null;
   upstreamError?: string;
+  /**
+   * The request's resolution options as both sides were asked them, after the
+   * D20 checks (`{}` without options): step 0 guarantee G6, so a mismatch on a
+   * versioned or method-specific request is judged against the same question.
+   */
+  options: Record<string, string>;
 }
 
 export interface ResolveHooks {
