@@ -124,7 +124,10 @@ describe("resolve_did (Phase 1: D15, D16, D18, D20)", () => {
       vi.fn(async () =>
         Response.json({
           didResolutionMetadata: {},
-          didDocument: { id: "did:algo:abc" },
+          didDocument: {
+            "@context": "https://www.w3.org/ns/did/v1",
+            id: "did:algo:abc",
+          },
           didDocumentMetadata: {},
         }),
       ),

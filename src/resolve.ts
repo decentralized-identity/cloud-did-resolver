@@ -4,6 +4,7 @@
  * successful result annotated with ThisDID route metadata for the UI banner.
  */
 import { normalizeDocumentMetadata } from "./document-metadata";
+import { didDocumentProblem, servedContentType } from "./did-document";
 import { parse, type DIDResolutionResult } from "did-resolver";
 import { isDid, isDidOrDidUrl } from "./did-syntax";
 import { DID_URL_NOT_A_DID } from "./did-errors";
@@ -99,6 +100,57 @@ async function runStep(
   options: Record<string, string> = {},
   /** The representation a bare-document request asked for (D18); local only. */
   accept?: string,
+): Promise<Attempt> {
+  return checkDocument(
+    await runStepUnchecked(step, did, env, signal, options, accept),
+    did,
+  );
+}
+
+/**
+ * DID Resolution §4, statement 4 (6) (open item O1 of the CRD conformance
+ * check, owner's go 2026-12-13): a document any step answers must be a DID
+ * document DID Core 1.0 can represent (src/did-document.ts). One that is not
+ * is that step's INVALID_DID_DOCUMENT, and the chain moves on. One that is
+ * gets the label of the DID Core 1.0 representation it conforms to. A
+ * deactivated DID's document is never served (D19), so it is not checked.
+ */
+function checkDocument(attempt: Attempt, did: string): Attempt {
+  const result = attempt.result;
+  if (
+    !result?.didDocument ||
+    result.didDocumentMetadata?.deactivated === true
+  ) {
+    return attempt;
+  }
+  const problem = didDocumentProblem(result.didDocument, did);
+  if (problem) {
+    return {
+      step: attempt.step,
+      failure: {
+        error: "invalidDidDocument",
+        detail: problem,
+        metadata: { error: "invalidDidDocument" },
+      },
+    };
+  }
+  result.didResolutionMetadata = {
+    ...result.didResolutionMetadata,
+    contentType: servedContentType(
+      result.didDocument as unknown as Record<string, unknown>,
+      result.didResolutionMetadata?.contentType,
+    ),
+  };
+  return attempt;
+}
+
+async function runStepUnchecked(
+  step: Step,
+  did: string,
+  env: Env,
+  signal: AbortSignal,
+  options: Record<string, string>,
+  accept: string | undefined,
 ): Promise<Attempt> {
   try {
     if (step === "local") {
@@ -259,6 +311,8 @@ const isUnsupported = (error: string): boolean =>
   UNSUPPORTED_CODES.has(normalizeCode(error));
 
 interface ResolveContext {
+  /** The DID being resolved, as asked. */
+  did: string;
   method: string;
   chainLabel: string;
   started: number;
@@ -286,7 +340,11 @@ const NETWORK_STYLES: Record<string, string> = {
  * the static per-method label so a TestNet identifier is not labelled
  * MainNet; fall back to the method's default label otherwise.
  */
-function networkLabel(method: string, result: DIDResolutionResult): string {
+function networkLabel(
+  method: string,
+  did: string,
+  result: DIDResolutionResult,
+): string {
   // This extension is currently defined only by GoPlausible's Algorand
   // methods. Do not let arbitrary resolver metadata relabel another method's
   // trust domain in the public response.
@@ -304,7 +362,7 @@ function networkLabel(method: string, result: DIDResolutionResult): string {
       if (ledger !== undefined) return `Algorand ${ledger}`;
     }
   }
-  return networkFor(method);
+  return networkFor(method, did);
 }
 
 /** Stamp the winning attempt with ThisDID route metadata. */
@@ -320,7 +378,7 @@ function finalize(
     route: stepRoute(attempt.step),
     provider: providerTag(attempt.step),
     resolver: resolverLabel(attempt.step, ctx.method),
-    network: networkLabel(ctx.method, result),
+    network: networkLabel(ctx.method, ctx.did, result),
     durationMs: Math.max(1, Date.now() - ctx.started),
     chain: ctx.chainLabel,
     attempted: ctx.attempts.map((a) => a.step),
@@ -387,7 +445,7 @@ function finalizeFailure(
     .map((a) => `${a.step} (${a.failure?.error ?? "unknown"})`)
     .join(", ");
   const fail = chosen
-    ? errorResult(chosen.error)
+    ? errorResult(chosen.error, chosen.detail)
     : answerable.length > 0 && answerable.every((f) => isCode(f, "rateLimited"))
       ? errorResult(
           "rateLimited",
@@ -404,7 +462,7 @@ function finalizeFailure(
   fail.didResolutionMetadata = {
     ...chosenMeta,
     ...fail.didResolutionMetadata,
-    network: networkFor(ctx.method),
+    network: networkFor(ctx.method, ctx.did),
     durationMs: Math.max(1, Date.now() - ctx.started),
     chain: ctx.chainLabel,
     attempted: ctx.attempts.map((a) => a.step),
@@ -412,11 +470,13 @@ function finalizeFailure(
       step: a.step,
       error: a.failure?.error ?? "unknown",
       ...(a.failure?.status ? { status: a.failure.status } : {}),
-      // Our own drivers' diagnostic messages are safe to surface and make the
-      // public API self-diagnosing for local-step failures.
-      ...(a.step === "local" && typeof a.failure?.metadata?.message === "string"
-        ? { message: a.failure.metadata.message.slice(0, 160) }
-        : {}),
+      // Our own drivers' diagnostic messages, and ThisDID's own `detail`,
+      // are safe to surface and make the public API self-diagnosing.
+      ...(a.failure?.detail
+        ? { message: a.failure.detail.slice(0, 160) }
+        : a.step === "local" && typeof a.failure?.metadata?.message === "string"
+          ? { message: a.failure.metadata.message.slice(0, 160) }
+          : {}),
     })),
     ...(verification ? { verification } : {}),
   };
@@ -731,6 +791,7 @@ async function resolveDidInner(
   }
   const chainLabel = chain.join("→");
   const ctx: ResolveContext = {
+    did: trimmed,
     method,
     chainLabel,
     options,

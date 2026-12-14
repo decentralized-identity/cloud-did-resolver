@@ -9,6 +9,11 @@ import { parse, type DIDResolutionResult } from "did-resolver";
 export interface UpstreamFailure {
   error: string;
   status?: number;
+  /**
+   * ThisDID's own explanation of the failure, safe to publish: the error's
+   * `detail` when this failure is the one answered. Never a provider's text.
+   */
+  detail?: string;
   metadata?: DIDResolutionResult["didResolutionMetadata"];
   documentMetadata?: DIDResolutionResult["didDocumentMetadata"];
 }

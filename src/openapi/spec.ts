@@ -191,7 +191,7 @@ export function openApiSpec(origin: string) {
             },
             "500": {
               description:
-                "INVALID_DID_DOCUMENT: a route returned a malformed DID document, or one for another DID. INTERNAL_ERROR: an unexpected error.",
+                "INVALID_DID_DOCUMENT: no route returned a DID document that DID Core 1.0 can represent (each answer is checked; `detail` names the rule a document broke), or a route returned another DID's document. INTERNAL_ERROR: an unexpected error.",
               content: errorContent,
             },
             "501": {

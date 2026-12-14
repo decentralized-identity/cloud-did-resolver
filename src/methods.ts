@@ -445,7 +445,7 @@ export function isSupportedMethod(method: string): boolean {
 /** Network labels for methods without a featured tile (prominent upstream
  * routes, plus locally driven methods whose tile is hidden). */
 const UPSTREAM_NETWORKS: Record<string, string> = {
-  algo: "Algorand MainNet",
+  algo: "Algorand MainNet · TestNet",
   dht: "Mainline DHT · Pkarr",
 };
 
@@ -455,6 +455,15 @@ const NETWORKS: Record<string, string> = {
 };
 
 /** Best-effort human network label for a method (used in the route banner). */
-export function networkFor(method: string): string {
+export function networkFor(method: string, did?: string): string {
+  // did:algo names its network: did:algo:testnet:… DIDs resolve on Algorand
+  // TestNet through GoPlausible's resolver (since 2026-12-14). A bare account
+  // DID names none and resolves on MainNet.
+  if (method === "algo" && did) {
+    const named = /^did:algo:(mainnet|testnet)[:_]/i.exec(did);
+    return named && named[1].toLowerCase() === "testnet"
+      ? "Algorand TestNet"
+      : "Algorand MainNet";
+  }
   return NETWORKS[method] ?? "Method-specific ledger";
 }

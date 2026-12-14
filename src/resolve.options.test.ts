@@ -371,7 +371,7 @@ describe("mismatch evidence carries the request's options (step 0 guarantee G6, 
           },
         },
       };
-      const webvh = recordingDriver("webvh", doc("zLocalKey"));
+      const webvh = recordingDriver("webvh", doc("zDriverKey"));
       const onMismatch = vi.fn();
       const result = await resolveDid(
         WEBVH,

@@ -316,13 +316,14 @@ describe("resolveDid", () => {
       network: "testnet",
     });
 
-    // Without the slot (or with an incomplete one) the static label stands.
+    // Without the slot (or with an incomplete one), the network the DID names
+    // (did:algo:testnet:…, served since 2026-12-14).
     vi.stubGlobal("fetch", answer());
     result = await resolveDid(ALGO_DID, env);
-    expect(result.didResolutionMetadata.network).toBe("Algorand MainNet");
+    expect(result.didResolutionMetadata.network).toBe("Algorand TestNet");
     vi.stubGlobal("fetch", answer({ type: "addr", network: "" }));
     result = await resolveDid(ALGO_DID, env);
-    expect(result.didResolutionMetadata.network).toBe("Algorand MainNet");
+    expect(result.didResolutionMetadata.network).toBe("Algorand TestNet");
 
     // Method metadata crosses a resolver trust boundary. Unknown ledgers and
     // blockchain names cannot inject an arbitrary network label.
@@ -331,13 +332,59 @@ describe("resolveDid", () => {
       answer({ type: "addr", blockchain: "Algorand", network: "evilnet" }),
     );
     result = await resolveDid(ALGO_DID, env);
-    expect(result.didResolutionMetadata.network).toBe("Algorand MainNet");
+    expect(result.didResolutionMetadata.network).toBe("Algorand TestNet");
     vi.stubGlobal(
       "fetch",
       answer({ type: "addr", blockchain: "Ethereum", network: "testnet" }),
     );
     result = await resolveDid(ALGO_DID, env);
+    expect(result.didResolutionMetadata.network).toBe("Algorand TestNet");
+  });
+
+  it("labels a bare did:algo account MainNet, and a testnet DID's error TestNet (2026-12-14)", async () => {
+    const ACCOUNT =
+      "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          didDocument: { id: ACCOUNT },
+          didDocumentMetadata: {},
+          didResolutionMetadata: {},
+        }),
+      ),
+    );
+    let result = await resolveDid(ACCOUNT, env);
     expect(result.didResolutionMetadata.network).toBe("Algorand MainNet");
+
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return Response.json(
+          {
+            didDocument: null,
+            didDocumentMetadata: {},
+            didResolutionMetadata: {
+              error: {
+                type: "https://www.w3.org/ns/did#NOT_FOUND",
+                title: "DID not found",
+              },
+            },
+          },
+          { status: 404 },
+        );
+      }),
+    );
+    const TESTNET_APP = "did:algo:testnet:app:999999999999";
+    result = await resolveDid(TESTNET_APP, env);
+    expect(result.didResolutionMetadata.error).toBe("notFound");
+    expect(result.didResolutionMetadata.network).toBe("Algorand TestNet");
+    // GoPlausible is did:algo's one route, for both networks.
+    expect(urls).toEqual([
+      `https://goplausible.test/${encodeURIComponent(TESTNET_APP)}`,
+    ]);
   });
 
   it("probation-verifies the local cid driver against Archon's Gatekeeper", async () => {
@@ -584,12 +631,12 @@ describe("probation verification", () => {
     const onMismatch = vi.fn();
     const probationEnv = {
       ...env,
-      DRIVER_WEBVH: fakeDriver("webvh", doc("zLocalKey")),
+      DRIVER_WEBVH: fakeDriver("webvh", doc("zDriverKey")),
     } as Env;
     const result = await resolveDid(DID, probationEnv, { onMismatch });
     expect(result.didResolutionMetadata.provider).toBe("ThisDID");
     expect(result.didResolutionMetadata.route).toBe("local");
-    expect(result.didDocument).toEqual(doc("zLocalKey"));
+    expect(result.didDocument).toEqual(doc("zDriverKey"));
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "mismatch",
       provider: "godiddy",
@@ -623,7 +670,7 @@ describe("probation verification", () => {
     const onMismatch = vi.fn();
     const probationEnv = {
       ...env,
-      DRIVER_WEBVH: fakeDriver("webvh", doc("zLocalKey")),
+      DRIVER_WEBVH: fakeDriver("webvh", doc("zDriverKey")),
     } as Env;
     const result = await resolveDid(DID, probationEnv, { onMismatch });
     expect(result.didDocument).toBeNull();
@@ -719,7 +766,7 @@ describe("probation verification", () => {
       vi.fn(async () =>
         Response.json({
           didResolutionMetadata: {},
-          didDocument: withFiles("https://probation.example/demo", "zOther"),
+          didDocument: withFiles("https://probation.example/demo", "zAnother"),
           didDocumentMetadata: {},
         }),
       ),
@@ -881,7 +928,7 @@ describe("probation verification", () => {
           id: `${did}#atproto`,
           controller: did,
           type: "Multikey",
-          publicKeyMultibase: "zPlcKey",
+          publicKeyMultibase: "zPLCKey",
         },
       ],
     };
@@ -933,7 +980,14 @@ describe("probation verification", () => {
       STATS_KV: { get: async () => JSON.stringify(snapshot) },
       DRIVER_JWK: fakeDriver("jwk", {
         id: jwkDid,
-        verificationMethod: [{ id: `${jwkDid}#0`, publicKeyMultibase: "zK" }],
+        verificationMethod: [
+          {
+            id: `${jwkDid}#0`,
+            type: "Multikey",
+            controller: jwkDid,
+            publicKeyMultibase: "zK",
+          },
+        ],
       }),
     } as unknown as Env;
     const result = await resolveDid(jwkDid, probationEnv);
@@ -956,7 +1010,12 @@ describe("probation verification", () => {
       DRIVER_NEAR: fakeDriver("near", {
         id: implicit,
         verificationMethod: [
-          { id: `${implicit}#owner`, publicKeyBase58: "Key" },
+          {
+            id: `${implicit}#owner`,
+            type: "Ed25519VerificationKey2018",
+            controller: implicit,
+            publicKeyBase58: "Key",
+          },
         ],
       }),
     } as Env;

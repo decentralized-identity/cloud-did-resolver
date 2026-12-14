@@ -131,12 +131,12 @@ Until then it followed the drafts published before 29 May 2025. What v1.0 means 
 dated version of the specification, and none follows v1.0 in full. ThisDID never forwards an
 upstream's response: every answer is rebuilt into ThisDID's own result format.
 
-| Route       | Software                         | Observed behaviour                                                                                                                                                                        |
-| ----------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GoPlausible | GoPlausible's resolver           | did:algo errors are v1.0 error objects with their HTTP statuses; responses are `application/json` whatever the `Accept`; resolution options are not read                                  |
-| Godiddy     | DIF Universal Resolver (Godiddy) | error objects whose `type` is a short name (`NOT_FOUND`), not a URL; `application/did-resolution`; version options honoured (checked for did:cheqd); a deactivated DID keeps its document |
-| Archon      | DIF Universal Resolver           | the same shapes as Godiddy; version options are not honoured                                                                                                                              |
-| OYD         | oydid uniresolver plugin 0.5.2   | results are `application/ld+json`; every failure is `{"error":"not found"}` with HTTP 404; resolution options are not read                                                                |
+| Route       | Software                         | Observed behaviour                                                                                                                                                                                                                         |
+| ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GoPlausible | GoPlausible's resolver           | since 2026-12-14: v1.0 error objects with their HTTP statuses; `Accept` negotiated as ThisDID does; `versionId`/`versionTime` for did:algo, other options refused (until then: `application/json` whatever the `Accept`, options not read) |
+| Godiddy     | DIF Universal Resolver (Godiddy) | error objects whose `type` is a short name (`NOT_FOUND`), not a URL; `application/did-resolution`; version options honoured (checked for did:cheqd); a deactivated DID keeps its document                                                  |
+| Archon      | DIF Universal Resolver           | the same shapes as Godiddy; version options are not honoured                                                                                                                                                                               |
+| OYD         | oydid uniresolver plugin 0.5.2   | results are `application/ld+json`; every failure is `{"error":"not found"}` with HTTP 404; resolution options are not read                                                                                                                 |
 
 ---
 
@@ -379,7 +379,8 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   runner refuses it even from a misconfigured chain. For `did:algo` it is the only step (since
   2026-12-12): GoPlausible's resolver is the method's one authority, so its not-found and other
   verdicts are final, an outage is answered as unavailable (503), and no other resolver's document
-  is served. Open, no key.
+  is served. It serves both Algorand networks: a `did:algo:testnet:…` DID resolves on TestNet and
+  is labelled "Algorand TestNet", a bare account DID on MainNet (since 2026-12-14). Open, no key.
 - **`godiddy`** — routed to the [Godiddy](https://godiddy.com) Universal Resolver
   (`api.godiddy.com`, by Danube Tech). **Requires an API key** (`Authorization: Bearer`).
 - **`archon`** — routed to the [Archon](https://archon.technology) Universal Resolver
@@ -392,8 +393,18 @@ Every DID method is resolved through an **ordered fallback chain** defined in
   Open, no key.
 
 The chain is tried top-to-bottom; the first step that returns a usable DID document wins,
-otherwise the next step is attempted. A deactivated DID is an answer too. When every step fails,
-the answer is, in this order:
+otherwise the next step is attempted. A deactivated DID is an answer too.
+
+Every document a step returns, from ThisDID's own drivers and from upstreams alike, is checked
+against DID Core 1.0's data model ([`src/did-document.ts`](src/did-document.ts); DID Resolution
+§4 requires a document DID Core can represent). A document that fails is that step's
+`invalidDidDocument`, and the next step is tried; the error's `detail` names the rule. The check
+leaves out one rule of DID Core §5.4, the RFC 3986 normalization of service endpoints: only their
+URI syntax is checked (owner's decision, 2026-12-13; DID 1.1 has dropped the rule). A document
+that passes is served unchanged, labelled `application/did+ld+json` when its `@context` starts
+with the DID Core context and `application/did+json` otherwise, whatever label the step gave it.
+
+When every step fails, the answer is, in this order:
 
 1. a verdict about the DID or its document other than "not found" that a step gave, for example
    `invalidDidDocument`;
