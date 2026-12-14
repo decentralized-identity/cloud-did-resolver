@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { planChain, resolveDid } from "./resolve";
 import {
+  canVerify,
   chainFor,
   GOPLAUSIBLE_METHODS,
   ROUTE_CHAINS,
@@ -1243,23 +1244,21 @@ describe("routes decided on 2026-12-12 (owner)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("verifies did:nfd with Archon when GoPlausible gives no answer", async () => {
+  it("verifies did:nfd with Archon, never GoPlausible (owner, 2026-12-14)", async () => {
+    // GoPlausible's algo-worker runs a copy of ThisDID's did:nfd driver
+    // (goplausible-worker c8b8461): it stays a fallback, never a verifier.
+    expect(canVerify("goplausible", "nfd")).toBe(false);
+    expect(canVerify("archon", "nfd")).toBe(true);
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        urls.push(url);
-        return url.startsWith("https://goplausible.test")
-          ? Response.json(
-              { error: "DID resolution failed.", code: "upstream_failed" },
-              { status: 502 },
-            )
-          : Response.json({
-              didResolutionMetadata: {},
-              didDocument: nfdDoc,
-              didDocumentMetadata: {},
-            });
+        urls.push(String(input));
+        return Response.json({
+          didResolutionMetadata: {},
+          didDocument: nfdDoc,
+          didDocumentMetadata: {},
+        });
       }),
     );
     const result = await resolveDid(NFD, {
@@ -1267,51 +1266,100 @@ describe("routes decided on 2026-12-12 (owner)", () => {
       DRIVER_NFD: fakeDriver("nfd", nfdDoc),
     } as Env);
     expect(result.didResolutionMetadata.provider).toBe("ThisDID");
-    expect(result.didResolutionMetadata.attempted).toEqual([
-      "local",
-      "goplausible",
-      "archon",
-    ]);
+    expect(result.didResolutionMetadata.attempted).toEqual(["local", "archon"]);
     expect(result.didResolutionMetadata.verification).toEqual({
       status: "match",
       provider: "archon",
     });
-    expect(urls.some((u) => u.startsWith("https://godiddy.test"))).toBe(false);
+    expect(urls.some((u) => u.startsWith("https://goplausible.test"))).toBe(
+      false,
+    );
   });
 
-  it("takes GoPlausible's verdict as its answer, without asking Archon", async () => {
+  it("leaves did:nfd unverified when Archon gives no answer, without asking GoPlausible", async () => {
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         urls.push(String(input));
-        return Response.json(
-          {
-            didResolutionMetadata: { error: "notFound" },
-            didDocument: null,
-            didDocumentMetadata: {},
-          },
-          { status: 404 },
-        );
+        return new Response("bad gateway", { status: 502 });
       }),
     );
     const result = await resolveDid(NFD, {
       ...env,
       DRIVER_NFD: fakeDriver("nfd", nfdDoc),
     } as Env);
-    expect(result.didResolutionMetadata.attempted).toEqual([
-      "local",
-      "goplausible",
-    ]);
-    expect(result.didResolutionMetadata.verification).toEqual({
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.attempted).toEqual(["local", "archon"]);
+    expect(result.didResolutionMetadata.verification).toMatchObject({
       status: "unverified",
-      provider: "GoPlausible",
-      reason: "upstream:notFound",
+      provider: "archon",
     });
-    expect(urls.some((u) => u.startsWith("https://archon.test"))).toBe(false);
+    expect(urls.some((u) => u.startsWith("https://goplausible.test"))).toBe(
+      false,
+    );
   });
 
-  it("falls back to GoPlausible, then Archon, when ThisDID's did:nfd driver fails", async () => {
+  it("takes Archon's verdict as its answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            didResolutionMetadata: { error: "notFound" },
+            didDocument: null,
+            didDocumentMetadata: {},
+          },
+          { status: 404 },
+        ),
+      ),
+    );
+    const result = await resolveDid(NFD, {
+      ...env,
+      DRIVER_NFD: fakeDriver("nfd", nfdDoc),
+    } as Env);
+    expect(result.didResolutionMetadata.attempted).toEqual(["local", "archon"]);
+    expect(result.didResolutionMetadata.verification).toEqual({
+      status: "unverified",
+      provider: "archon",
+      reason: "upstream:notFound",
+    });
+  });
+
+  it("serves GoPlausible before Archon when ThisDID's did:nfd driver fails", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return Response.json({
+          didResolutionMetadata: {},
+          didDocument: nfdDoc,
+          didDocumentMetadata: {},
+        });
+      }),
+    );
+    const failing = {
+      fetch: async () => new Response("driver down", { status: 503 }),
+    };
+    const result = await resolveDid(NFD, {
+      ...env,
+      DRIVER_NFD: failing,
+    } as unknown as Env);
+    expect(result.didDocument?.id).toBe(NFD);
+    expect(result.didResolutionMetadata.provider).toBe("GoPlausible");
+    expect(result.didResolutionMetadata.attempted).toEqual([
+      "local",
+      "archon",
+      "goplausible",
+    ]);
+    // Archon, asked as the verifier, is not asked again.
+    expect(
+      urls.filter((u) => u.startsWith("https://archon.test")),
+    ).toHaveLength(1);
+  });
+
+  it("serves Archon's answer, already in hand, when ThisDID's driver and GoPlausible fail", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -1335,8 +1383,8 @@ describe("routes decided on 2026-12-12 (owner)", () => {
     expect(result.didResolutionMetadata.provider).toBe("archon");
     expect(result.didResolutionMetadata.attempted).toEqual([
       "local",
-      "goplausible",
       "archon",
+      "goplausible",
     ]);
   });
 });

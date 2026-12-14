@@ -9,11 +9,12 @@ import { parse, type DIDResolutionResult } from "did-resolver";
 import { isDid, isDidOrDidUrl } from "./did-syntax";
 import { DID_URL_NOT_A_DID } from "./did-errors";
 import {
+  canVerify,
   chainFor,
+  NOT_VERIFIERS,
   stepAllowed,
   providerTag,
   stepRoute,
-  upstreamSupports,
   type Step,
 } from "./resolvers/registry";
 import { resolveLocal } from "./resolvers/local";
@@ -512,9 +513,10 @@ export function differentVersions(
 
 /**
  * The probation verifier for a request (guarantees G2 and G3): an upstream
- * that resolves the method, is not tripped `down`, and — when the request
- * carries options — is confirmed to honour every one of them. Without a
- * verifier, the reason the result goes unverified.
+ * that resolves the method, may verify it (not one that runs a copy of
+ * ThisDID's own driver: NOT_VERIFIERS), is not tripped `down`, and — when the
+ * request carries options — is confirmed to honour every one of them. Without
+ * a verifier, the reason the result goes unverified.
  */
 export function pickVerifier(
   chain: readonly Step[],
@@ -525,8 +527,7 @@ export function pickVerifier(
   now: number,
 ): { verifier?: Step; alternates?: Step[]; skipped?: VerificationMeta } {
   const speaks = chain.filter(
-    (s): s is Exclude<Step, "local"> =>
-      s !== "local" && upstreamSupports(s, method),
+    (s): s is Exclude<Step, "local"> => s !== "local" && canVerify(s, method),
   );
   const capable = speaks.filter((s) =>
     upstreamHonours(s, method, options, capabilities, now),
@@ -678,6 +679,22 @@ async function resolveWithVerification(
             ? "upstreamUnsupported"
             : `upstream:${upstream.failure.error}`;
     return finalize(local, ctx, { status: "unverified", provider, reason });
+  }
+
+  // Local failed. An upstream that comes before the verifier in the chain but
+  // may not verify the method (NOT_VERIFIERS) keeps its place as a fallback:
+  // it is asked before the verifier's answer is served (did:nfd: GoPlausible,
+  // then Archon's answer, already in hand; owner, 2026-12-14).
+  for (const step of chain) {
+    if (step === verifier) break;
+    if (step === "local" || tried.has(step)) continue;
+    if (!NOT_VERIFIERS[ctx.method]?.has(step)) continue;
+    const attempt = await withTimeout(step, (signal) =>
+      runStep(step, did, ctx.env, signal, ctx.options, ctx.accept),
+    );
+    ctx.attempts.push(attempt);
+    tried.add(step);
+    if (attempt.result) return finalize(attempt, ctx);
   }
 
   if (upstream.result) {

@@ -454,6 +454,9 @@ did:iden3 · cid · iota · tz · empe   any other method (did:web, did:indy, �
 | `nfd`                                                                                                                     | **TypeScript DID Resolver** → GoPlausible → Archon   |
 | _all others_ (long tail)                                                                                                  | Godiddy → Archon (no local driver)                   |
 
+For `did:nfd`, Archon is the probation verifier and GoPlausible the first fallback (since
+2026-12-14; see the probation section below).
+
 The rows that start with the TypeScript DID Resolver are the twenty-six methods with local drivers (this table
 mirrors `LOCAL_DRIVER_METHODS` and `ROUTE_CHAINS` in the source). For every other advertised
 method, the `local` step reports `notConfigured` and the mother continues to its configured
@@ -530,7 +533,10 @@ The verifier is chosen **capability- and health-aware** (`UPSTREAM_METHOD_SUPPOR
 [`src/resolvers/registry.ts`](src/resolvers/registry.ts)): only an upstream known to resolve the
 method, and not currently tripped `down` by the probes, is consulted (e.g. `did:plc` verifies
 against Archon — the only upstream that speaks it; `did:jwk` against Godiddy — Archon's jwk
-driver is broken). When no capable verifier exists or every capable one is down, the redundant
+driver is broken). An upstream that runs a copy of ThisDID's own driver never verifies the method
+(`NOT_VERIFIERS`): `did:nfd` verifies against Archon, which runs TxnLab's reference driver, and not
+against GoPlausible, whose resolver runs a copy of ThisDID's did:nfd driver since 2026-12-14;
+GoPlausible stays its first fallback. When no capable verifier exists or every capable one is down, the redundant
 call is skipped entirely — the ThisDID result is served at full speed with the `unverified`
 stamp.
 
@@ -551,8 +557,10 @@ live traffic: a resolution-verified canary per TypeScript driver (`web`, `key`, 
 implicit account plus a live mainnet RPC account; the ens canary is enabled with
 `ENS_CANARY_DID` once its RPC secret is configured, and `dht` has no default canary — no
 stable public did:dht record has survived TBD's shutdown, so `DHT_CANARY_DID` arms one once a
-continuously republished record exists), `did:algo` via GoPlausible (did:nfd is not probed, by the
-maintainer's decision of 2026-09-23, since it also depends on the NFD registry), `did:iden3` +
+continuously republished record exists), `did:algo` and `did:nfd` via GoPlausible (did:nfd since 2026-12-14, by the
+maintainer's decision, after GoPlausible's universal-resolver backend failed unseen for three days;
+GoPlausible resolves did:nfd itself since that evening; both fold into the one `goplausible` health key, so a did:nfd failure alone reads "degraded",
+never "down"), `did:iden3` +
 `did:cid` via Archon (its Universal Resolver and its cid-only Gatekeeper fold into the same `archon`
 health key), and the did:oyd canary via OwnYourData's resolver. Each round also calls ThisDID's
 own `/health/outbound`, recorded as `zone:<method>`, because the probe runs outside the

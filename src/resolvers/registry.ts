@@ -36,7 +36,9 @@ export const ROUTE_CHAINS: Record<string, Step[]> = {
   algo: ["goplausible"],
   // did:nfd: ThisDID's port of TxnLab's driver first, then GoPlausible, then
   // Archon, which runs TxnLab's own driver (owner, 2026-12-12). Godiddy is
-  // left out: it has never resolved did:nfd.
+  // left out: it has never resolved did:nfd. Archon verifies it; GoPlausible,
+  // which runs a copy of ThisDID's driver, is a fallback only (NOT_VERIFIERS,
+  // owner, 2026-12-14).
   nfd: ["local", "goplausible", "archon"],
   // Methods no upstream resolves: Godiddy and Archon answer them "method not
   // supported" (checked 2026-12-12), so ThisDID's driver is the only step
@@ -150,6 +152,23 @@ export function upstreamSupports(step: Step, method: string): boolean {
   if (step === "local") return false;
   const supported = UPSTREAM_METHOD_SUPPORT[step];
   return supported ? supported.has(method) : true;
+}
+
+/**
+ * Upstreams that stay in a method's chain as fallbacks but never act as its
+ * probation verifier, because they run a copy of ThisDID's own driver: their
+ * agreement proves nothing. did:nfd (owner, 2026-12-14): GoPlausible's
+ * algo-worker resolves it with a copy of ThisDID's did:nfd driver since that
+ * day (goplausible-worker c8b8461), so Archon, which runs TxnLab's reference
+ * driver, verifies it; GoPlausible stays the first fallback.
+ */
+export const NOT_VERIFIERS: Readonly<Record<string, ReadonlySet<Step>>> = {
+  nfd: new Set<Step>(["goplausible"]),
+};
+
+/** True when the upstream may verify the method under probation. */
+export function canVerify(step: Step, method: string): boolean {
+  return upstreamSupports(step, method) && !NOT_VERIFIERS[method]?.has(step);
 }
 
 /** Stable, low-cardinality provider tag for analytics. */

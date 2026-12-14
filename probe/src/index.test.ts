@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fold, probeOne, probeZone } from "./index";
+import { CANARIES, fold, probeOne, probeZone } from "./index";
 import { OUTBOUND_CANARIES } from "../../src/outbound-canaries";
 
 type ProbeEnv = Parameters<typeof probeOne>[1];
@@ -206,4 +206,37 @@ it("counts a throttled zone check as up, flagged rateLimited", async () => {
     PUBLIC_RESOLVER_URL: "https://resolver.test",
   } as ProbeEnv);
   expect(results.every((r) => r.ok && r.error === "rateLimited")).toBe(true);
+});
+
+it("probes GoPlausible's own did:algo and its forwarded did:nfd (owner, 2026-12-14)", () => {
+  expect(
+    CANARIES.filter((c) => c.step === "goplausible").map((c) => c.did),
+  ).toEqual([
+    "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I",
+    "did:nfd:nfdomains.algo",
+  ]);
+});
+
+it("marks GoPlausible degraded, never down, when only its forwarded did:nfd fails", () => {
+  const round = [
+    {
+      step: "goplausible" as const,
+      did: "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I",
+      ok: true,
+      ms: 300,
+      error: null,
+    },
+    {
+      step: "goplausible" as const,
+      did: "did:nfd:nfdomains.algo",
+      ok: false,
+      ms: 250,
+      error: "miss",
+    },
+  ];
+  let snapshot = fold(null, round, 1);
+  for (let i = 2; i <= 5; i++) snapshot = fold(snapshot, round, i);
+  expect(snapshot.providers.goplausible?.status).toBe("degraded");
+  expect(snapshot.providers.goplausible?.consecutiveFails).toBe(0);
+  expect(snapshot.providers.goplausible?.successRate).toBeLessThan(0.6);
 });

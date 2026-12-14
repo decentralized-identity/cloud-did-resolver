@@ -68,7 +68,7 @@ interface ProbeEnv extends DriverBindings {
 }
 
 /** One canary per route a provider is authoritative for (mirrors the SPA examples). */
-const CANARIES: { step: Step; did: string }[] = [
+export const CANARIES: { step: Step; did: string }[] = [
   { step: "local", did: "did:web:identity.foundation" },
   {
     step: "local",
@@ -194,15 +194,21 @@ const CANARIES: { step: Step; did: string }[] = [
   // quota-throttled, so probing it burned quota and misread 429s as
   // downtime. probeOne routes this entry to the unmetered health endpoint.
   { step: "godiddy", did: "health:godiddy" },
-  // GoPlausible is probed with did:algo only (maintainer's decision,
-  // 2026-09-23): its availability is what the routing needs, and did:nfd
-  // depends on the NFD registry as well. The address is upper-case base32:
-  // did:algo's method-specific id is case-sensitive and GoPlausible resolves
-  // only a valid Algorand address (a lower-cased one resolves to nothing).
+  // GoPlausible: did:algo and did:nfd, both resolved by its own algo-worker
+  // (owner, 2026-12-14; until then did:algo only, the decision of 2026-09-23).
+  // did:nfd went to GoPlausible's universal-resolver backend until 2026-12-14,
+  // which answered 502 to every forwarded DID from 12-11 to 12-14, and then
+  // NOT_FOUND to every name, while no canary saw it. Both
+  // fold into the one `goplausible` health key: a did:nfd failure alone makes
+  // GoPlausible "degraded" (and shows in the probes table), but cannot trip
+  // it "down", which needs every canary of a key failing, so did:algo's
+  // routing is unaffected. The address is upper-case base32: did:algo's
+  // method-specific id is case-sensitive.
   {
     step: "goplausible",
     did: "did:algo:UTI7PAASILRDA3ISHY5M7J7LNRX2AIVQJWI7ZKCCGKVLMFD3VPR5PWSZ4I",
   },
+  { step: "goplausible", did: "did:nfd:nfdomains.algo" },
   // did:oyd — a live OYDID DID (from OwnYourData's uni-resolver test set),
   // resolved through resolver.ownyourdata.eu, the authoritative first hop for
   // the method. The OYDID server does the hash/log/signature verification.

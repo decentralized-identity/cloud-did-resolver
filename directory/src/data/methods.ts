@@ -15,9 +15,9 @@ import {
   PROBATION_METHODS,
 } from "../../../src/methods";
 import {
+  canVerify,
   chainFor,
   providerTag,
-  upstreamSupports,
 } from "../../../src/resolvers/registry";
 import type { CuratedMethod, DifRegistry, MethodProfile } from "../types";
 
@@ -643,7 +643,7 @@ export function buildProfiles(registry: DifRegistry): MethodProfile[] {
     const probation = PROBATION_METHODS.has(id);
     const probationVerifiers = probation
       ? chainFor(id)
-          .filter((step) => step !== "local" && upstreamSupports(step, id))
+          .filter((step) => step !== "local" && canVerify(step, id))
           .map(providerTag)
       : undefined;
     // Catalog members keep their real routing chain regardless of status —

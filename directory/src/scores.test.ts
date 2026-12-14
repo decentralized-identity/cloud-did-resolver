@@ -105,6 +105,9 @@ describe("profile assembly", () => {
     // polygonid/xrpl: no upstream anywhere — honest empty list.
     expect(byId.get("polygonid")?.probationVerifiers).toEqual([]);
     expect(byId.get("xrpl")?.probationVerifiers).toEqual([]);
+    // nfd: Archon only; GoPlausible runs a copy of ThisDID's driver, so it is
+    // a fallback, never a verifier (owner, 2026-12-14).
+    expect(byId.get("nfd")?.probationVerifiers).toEqual(["archon"]);
     // Non-probation methods carry no verifier list at all.
     expect(byId.get("web")?.probationVerifiers).toBeUndefined();
   });
