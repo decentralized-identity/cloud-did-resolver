@@ -458,12 +458,16 @@ const NETWORKS: Record<string, string> = {
 export function networkFor(method: string, did?: string): string {
   // did:algo names its network: did:algo:testnet:… DIDs resolve on Algorand
   // TestNet through GoPlausible's resolver (since 2026-12-14). A bare account
-  // DID names none and resolves on MainNet.
+  // DID names none and resolves on MainNet. The Algorand Foundation's
+  // did:algo specification (SPEC.md §3) also names betanet and custom, and
+  // means mainnet when a DID names none.
   if (method === "algo" && did) {
-    const named = /^did:algo:(mainnet|testnet)[:_]/i.exec(did);
-    return named && named[1].toLowerCase() === "testnet"
-      ? "Algorand TestNet"
-      : "Algorand MainNet";
+    const named = /^did:algo:(mainnet|testnet|betanet|custom)[:_]/i.exec(did);
+    const network = named ? named[1].toLowerCase() : "mainnet";
+    if (network === "testnet") return "Algorand TestNet";
+    if (network === "betanet") return "Algorand BetaNet";
+    if (network === "custom") return "Algorand custom network";
+    return "Algorand MainNet";
   }
   return NETWORKS[method] ?? "Method-specific ledger";
 }

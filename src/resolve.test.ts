@@ -388,6 +388,49 @@ describe("resolveDid", () => {
     ]);
   });
 
+  it("labels a did:algo DID by the network it names, betanet and custom included, and asks GoPlausible (2026-12-15)", async () => {
+    // did:algo[:network]:app:<app id>:<64-hex key> (algorandfoundation/did-algo SPEC.md §3).
+    const KEY =
+      "da490f2d15a625459bf970a3d55e1a646dfd3a956d011546e953e945d39fdada";
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return Response.json(
+          {
+            didDocument: null,
+            didDocumentMetadata: {},
+            didResolutionMetadata: {
+              error: {
+                type: "https://www.w3.org/ns/did#NOT_FOUND",
+                title: "DID not found",
+              },
+            },
+          },
+          { status: 404 },
+        );
+      }),
+    );
+    const cases: Array<[string, string]> = [
+      [`did:algo:mainnet:app:1845671812:${KEY}`, "Algorand MainNet"],
+      [`did:algo:app:1845671812:${KEY}`, "Algorand MainNet"],
+      [`did:algo:testnet:app:1845671812:${KEY}`, "Algorand TestNet"],
+      [`did:algo:betanet:app:1845671812:${KEY}`, "Algorand BetaNet"],
+      [`did:algo:custom:app:1:${KEY}`, "Algorand custom network"],
+    ];
+    for (const [did, label] of cases) {
+      const result = await resolveDid(did, env);
+      expect(result.didResolutionMetadata.error).toBe("notFound");
+      expect(result.didResolutionMetadata.network).toBe(label);
+    }
+    expect(urls).toEqual(
+      cases.map(
+        ([did]) => `https://goplausible.test/${encodeURIComponent(did)}`,
+      ),
+    );
+  });
+
   it("probation-verifies the local cid driver against Archon's Gatekeeper", async () => {
     const CID_DID =
       "did:cid:bagaaieraoqzjgi6537vyu3h3rtetki5g4bk6stzyqplcmwpqgqxp7fewowcq";
