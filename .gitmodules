@@ -29,3 +29,6 @@
 	path = vendor/forks/atproto
 	url = https://github.com/GoPlausible/atproto
 	branch = thisdid
+[submodule "vendor/did-url-dereferencer"]
+	path = vendor/did-url-dereferencer
+	url = https://github.com/GoPlausible/did-url-dereferencer

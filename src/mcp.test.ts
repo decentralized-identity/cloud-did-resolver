@@ -20,7 +20,7 @@ describe("MCP endpoint handler", () => {
       { jsonrpc: "2.0", id: 2, method: "tools/list" },
       env,
     );
-    expect((listed?.result as { tools: unknown[] }).tools).toHaveLength(4);
+    expect((listed?.result as { tools: unknown[] }).tools).toHaveLength(5);
   });
 
   it("implements method and routing tools", async () => {

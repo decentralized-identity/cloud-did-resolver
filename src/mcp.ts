@@ -1,5 +1,13 @@
 import { resolveDid } from "./resolve";
 import { problemFor, toPublicResult } from "./did-errors";
+import {
+  DEFAULT_PROMOTED,
+  EVERY_METHOD,
+  THISDID_RESOLVER,
+  dereferenceDidUrl,
+  parseDereferenceArgs,
+  publicOutcome,
+} from "./dereference";
 import { baseType } from "./negotiate";
 import { ALL_METHODS, FEATURED_METHODS } from "./methods";
 import { chainFor } from "./resolvers/registry";
@@ -80,6 +88,43 @@ const TOOLS = [
         },
       },
       required: ["did"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "dereference_did_url",
+    description:
+      "Dereference a W3C DID URL (W3C DID Resolution v1.0 §5): resolve its DID, choose the handling strategy (service, path handlers, the DID document), fetch the resource from the service endpoint, and apply the fragment. Returns ThisDID's outcome object (the spec defines no dereferencing result structure): status, the content or the error, the errors and warnings of §5.6, and a trace of every step. Fetching runs on ThisDID's servers: https only, public hosts only, 8 s per endpoint, 20 s in all, 1 MiB, at most 16 endpoints and 3 redirects; fetch: false stops before the request and returns the resource URLs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        didUrl: {
+          type: "string",
+          description:
+            "The DID URL: a DID with a path, query and/or fragment, e.g. did:example:123?service=files&relativeRef=%2Fa.pdf or did:example:123#key-1.",
+        },
+        fetch: {
+          type: "boolean",
+          description:
+            "false: execute up to Dereference Resource URL (§5.3) and return the resource URLs without requesting them. Default true.",
+        },
+        resolvers: {
+          type: "object",
+          description: `The resolver to trust for each DID method (§5.1.1): "${THISDID_RESOLVER}" (ThisDID itself, the default) or the HTTPS binding endpoint of another resolver, e.g. https://uniresolver.io/1.0/identifiers. The key "${EVERY_METHOD}" sets it for every method not listed.`,
+          additionalProperties: { type: "string" },
+        },
+        promote: {
+          type: "array",
+          items: { type: "string" },
+          description: `DID URL query parameters passed to the resolver as resolution options (§5.1.1 step 4). Default ${JSON.stringify(DEFAULT_PROMOTED)}; [] promotes none.`,
+        },
+        relativeRef: {
+          type: "boolean",
+          description:
+            "Apply the relativeRef parameter to the service endpoint (§5.3). Default true.",
+        },
+      },
+      required: ["didUrl"],
       additionalProperties: false,
     },
   },
@@ -219,9 +264,52 @@ async function resolveTool(args: Record<string, unknown>, env: Env) {
   return toolText(out, !!out.didResolutionMetadata.error);
 }
 
+/** What the MCP route provides from the HTTP request. */
+export interface McpHooks {
+  /**
+   * Whether this client may make one more dereference that fetches a resource
+   * (the DEREFERENCE_RATE_LIMITER binding, plan §10). Absent: allowed.
+   */
+  mayFetch?: () => Promise<boolean>;
+}
+
+/**
+ * dereference_did_url: DID URL dereferencing with the GoPlausible DID URL
+ * Dereferencer library, configured by src/dereference.ts.
+ */
+async function dereferenceTool(
+  args: Record<string, unknown>,
+  env: Env,
+  hooks: McpHooks,
+) {
+  const parsed = parseDereferenceArgs(args);
+  if (!parsed.ok) {
+    return toolText(
+      { error: problemFor("invalidOptions", `${parsed.message}.`) },
+      true,
+    );
+  }
+  if (parsed.request.fetch !== false && hooks.mayFetch) {
+    if (!(await hooks.mayFetch())) {
+      return toolText(
+        {
+          error: problemFor(
+            "rateLimitExceeded",
+            "Too many dereferences that fetch a resource from this connection; wait a minute, or call with fetch: false.",
+          ),
+        },
+        true,
+      );
+    }
+  }
+  const outcome = await dereferenceDidUrl(env, parsed.request);
+  return toolText(publicOutcome(outcome), outcome.status === "failed");
+}
+
 export async function handleMcp(
   input: unknown,
   env: Env,
+  hooks: McpHooks = {},
 ): Promise<Record<string, unknown> | null> {
   if (!isRpcRequest(input)) return error(undefined, -32600, "Invalid Request");
   const req = input;
@@ -231,7 +319,7 @@ export async function handleMcp(
     response = ok(req.id, {
       protocolVersion: "2025-06-18",
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "ThisDID", version: "2.0.1" },
+      serverInfo: { name: "ThisDID", version: "2.1.0" },
     });
   } else if (req.method === "ping") response = ok(req.id, {});
   else if (req.method === "tools/list") response = ok(req.id, { tools: TOOLS });
@@ -245,6 +333,8 @@ export async function handleMcp(
     try {
       if (name === "resolve_did") {
         response = ok(req.id, await resolveTool(args, env));
+      } else if (name === "dereference_did_url") {
+        response = ok(req.id, await dereferenceTool(args, env, hooks));
       } else if (name === "list_did_methods")
         response = ok(
           req.id,

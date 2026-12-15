@@ -12,7 +12,18 @@ import {
 import { LiveStats } from "./components/LiveStats";
 import { ScanModal } from "./components/ScanModal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { DerefResults } from "./components/DerefResults";
+import { DerefSettingsDialog } from "./components/DerefSettings";
 import { resolveDid, validateDid, type ResolveOk } from "./lib/api";
+import {
+  choiceLabel,
+  dereferenceInBrowser,
+  isDidUrlInput,
+  loadSettings,
+  saveSettings,
+  type DerefSettings,
+} from "./lib/dereference";
+import { parseDidUrl, type Outcome } from "@thisdid/did-url-dereferencer";
 import { fetchStats, type LiveStatsData } from "./lib/stats";
 import { useCopy, useTheme } from "./hooks";
 
@@ -48,6 +59,13 @@ export function App() {
   const [result, setResult] = useState<ResolveOk | null>(null);
   const [tab, setTab] = useState<"overview" | "json" | "qr">("overview");
   const [scan, setScan] = useState(false);
+  const [deref, setDeref] = useState<{
+    outcome: Outcome;
+    resolverLabel: string;
+  } | null>(null);
+  const [derefSettings, setDerefSettings] =
+    useState<DerefSettings>(loadSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [stats, setStats] = useState<LiveStatsData | null>(null);
   const [statsPending, setStatsPending] = useState(true);
 
@@ -55,65 +73,114 @@ export function App() {
   const resultsRef = useRef<HTMLDivElement>(null);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const request = useRef<AbortController | null>(null);
+  const settingsRef = useRef(derefSettings);
+  useEffect(() => {
+    settingsRef.current = derefSettings;
+  }, [derefSettings]);
 
   const focusSearch = useCallback(() => {
     setTimeout(() => inputRef.current?.focus(), 120);
   }, []);
 
-  const runResolve = useCallback(async (value: string) => {
-    const did = value.trim();
-    const invalid = validateDid(did);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    setQuery(did);
-    setError("");
-    setResult(null);
-    setResolving(true);
+  const startProgress = useCallback(() => {
     setProgress(8);
     if (progressTimer.current) clearInterval(progressTimer.current);
     progressTimer.current = setInterval(() => {
       setProgress((p) => Math.min(92, p + 8 + Math.random() * 14));
     }, 120);
+  }, []);
 
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    try {
-      const outcome = await resolveDid(did, controller.signal);
+  const scrollToResults = useCallback(() => {
+    setTimeout(() => {
+      const el = resultsRef.current;
+      if (el)
+        window.scrollTo({
+          top: el.getBoundingClientRect().top + window.scrollY - 74,
+          behavior: "smooth",
+        });
+    }, 60);
+  }, []);
+
+  // A DID URL is dereferenced in the browser (DID Resolution §5), with the
+  // GoPlausible DID URL Dereferencer and the user's settings.
+  const runDereference = useCallback(
+    async (didUrl: string) => {
+      setQuery(didUrl);
+      setError("");
+      setResult(null);
+      setDeref(null);
+      setResolving(true);
+      startProgress();
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      const settings = settingsRef.current;
+      const method = parseDidUrl(didUrl)?.method ?? "";
+      const resolverLabel = choiceLabel(
+        settings.byMethod[method] ?? settings.resolver,
+      );
+      const outcome = await dereferenceInBrowser(didUrl, settings);
       if (request.current !== controller) return;
       if (progressTimer.current) clearInterval(progressTimer.current);
       setProgress(100);
-      if (!outcome.ok) {
-        setError(
-          ERROR_COPY[outcome.error] ??
-            outcome.detail ??
-            `Resolution failed (${outcome.error}).`,
-        );
-        setResolving(false);
+      setResolving(false);
+      setDeref({ outcome, resolverLabel });
+      scrollToResults();
+    },
+    [startProgress, scrollToResults],
+  );
+
+  const runResolve = useCallback(
+    async (value: string) => {
+      const did = value.trim();
+      if (isDidUrlInput(did)) {
+        void runDereference(did);
         return;
       }
-      setResult(outcome);
-      setTab("overview");
-      setResolving(false);
-      setTimeout(() => {
-        const el = resultsRef.current;
-        if (el)
-          window.scrollTo({
-            top: el.getBoundingClientRect().top + window.scrollY - 74,
-            behavior: "smooth",
-          });
-      }, 60);
-    } catch {
-      if (controller.signal.aborted) return;
-      if (progressTimer.current) clearInterval(progressTimer.current);
-      setResolving(false);
-      setError(
-        "Could not reach the resolver. Check your connection and try again.",
-      );
-    }
-  }, []);
+      const invalid = validateDid(did);
+      if (invalid) {
+        setError(invalid);
+        return;
+      }
+      setQuery(did);
+      setError("");
+      setResult(null);
+      setDeref(null);
+      setResolving(true);
+      startProgress();
+
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      try {
+        const outcome = await resolveDid(did, controller.signal);
+        if (request.current !== controller) return;
+        if (progressTimer.current) clearInterval(progressTimer.current);
+        setProgress(100);
+        if (!outcome.ok) {
+          setError(
+            ERROR_COPY[outcome.error] ??
+              outcome.detail ??
+              `Resolution failed (${outcome.error}).`,
+          );
+          setResolving(false);
+          return;
+        }
+        setResult(outcome);
+        setTab("overview");
+        setResolving(false);
+        scrollToResults();
+      } catch {
+        if (controller.signal.aborted) return;
+        if (progressTimer.current) clearInterval(progressTimer.current);
+        setResolving(false);
+        setError(
+          "Could not reach the resolver. Check your connection and try again.",
+        );
+      }
+    },
+    [runDereference, startProgress, scrollToResults],
+  );
 
   // Clear button: reset the page to its initial state and drop the result.
   const onClear = useCallback(() => {
@@ -122,6 +189,7 @@ export function App() {
     setQuery("");
     setError("");
     setResult(null);
+    setDeref(null);
     setResolving(false);
     setProgress(0);
     setTab("overview");
@@ -144,9 +212,12 @@ export function App() {
     } catch {
       // Keep the raw path; the server validates the DID authoritatively.
     }
+    // A DID URL's query and fragment are the page URL's own (thisdid.com/
+    // did:example:123?service=files#x): they belong to the DID URL.
+    const input = path + window.location.search + window.location.hash;
     // The URL is an external system; defer its stateful resolution until after the effect setup.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (path.toLowerCase().startsWith("did:")) void runResolve(path);
+    if (path.toLowerCase().startsWith("did:")) void runResolve(input);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -212,9 +283,32 @@ export function App() {
         inputRef={inputRef}
         dark={resolved === "dark"}
         stats={stats}
+        didUrlMode={isDidUrlInput(query)}
+        onOpenDerefSettings={() => setSettingsOpen(true)}
       />
 
+      {settingsOpen && (
+        <DerefSettingsDialog
+          settings={derefSettings}
+          onClose={() => setSettingsOpen(false)}
+          onSave={(next) => {
+            setDerefSettings(next);
+            saveSettings(next);
+            setSettingsOpen(false);
+          }}
+        />
+      )}
+
       <div ref={resultsRef} />
+      {deref && (
+        <ErrorBoundary key={deref.outcome.didUrl}>
+          <DerefResults
+            outcome={deref.outcome}
+            resolverLabel={deref.resolverLabel}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        </ErrorBoundary>
+      )}
       {result && (
         <ErrorBoundary key={result.view.did}>
           <Results

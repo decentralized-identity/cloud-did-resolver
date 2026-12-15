@@ -93,7 +93,7 @@ describe("HTTP binding", () => {
     expect(res.status).toBe(200);
     expect(
       ((await res.json()) as { result: { tools: unknown[] } }).result.tools,
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it("validates MCP media types and actual body size", async () => {

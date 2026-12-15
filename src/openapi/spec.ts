@@ -373,7 +373,8 @@ export function openApiSpec(origin: string) {
             "- `resolve_did` — resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. Args: `did`; optional `versionId`, `versionTime`, `versionNumber` (did:webvh), `versionSequence` (did:cid), `state` and `gist` (did:iden3, did:polygonid), `noCache` (boolean), `accept` — checked like the query parameters of `GET /1.0/identifiers/{did}`.\n" +
             "- `list_did_methods` — list configured DID method routes and featured methods.\n" +
             "- `describe_routing` — return the ordered fallback chain (ThisDID / godiddy / archon) for a method. Args: `method`.\n" +
-            "- `get_resolver_health` — report resolver service status.\n\n" +
+            "- `get_resolver_health` — report resolver service status.\n" +
+            "- `dereference_did_url` — dereference a W3C DID URL (DID Resolution v1.0 §5) with the GoPlausible DID URL Dereferencer: the content or the error, the §5.6 errors and warnings, and a trace of every step. Args: `didUrl`; optional `fetch` (boolean; false stops before the request and returns the resource URLs), `resolvers` (per method, or `*`: `thisdid` or an HTTPS binding endpoint), `promote` (default `versionId`, `versionTime`), `relativeRef` (boolean). Fetching: https and public hosts only, 8 s per endpoint, 20 s in all, 1 MiB, 16 endpoints, 3 redirects, 30 fetching calls a minute per client. There is no REST dereferencing endpoint: the specification defines no HTTPS binding for dereferencing.\n\n" +
             "Transport: stateless JSON-RPC 2.0 over MCP Streamable HTTP. Use `POST /mcp`; server-to-client SSE sessions are not required by this server.",
           requestBody: {
             required: true,

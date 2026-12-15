@@ -15,7 +15,12 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@thisdid/did-url-dereferencer": [
+        "../vendor/did-url-dereferencer/lib/index.d.ts"
+      ]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

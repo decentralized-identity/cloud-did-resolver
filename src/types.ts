@@ -57,6 +57,14 @@ export interface Env extends DriverBindings {
   RESOLUTION_RATE_LIMITER?: {
     limit(input: { key: string }): Promise<{ success: boolean }>;
   };
+  /**
+   * The stricter limit on MCP dereferencing that fetches a resource (plan §10:
+   * a server-side fetch of a URL a DID controller chose). Optional like the one
+   * above.
+   */
+  DEREFERENCE_RATE_LIMITER?: {
+    limit(input: { key: string }): Promise<{ success: boolean }>;
+  };
 }
 
 /** Extra fields ThisDID adds to `didResolutionMetadata` so the UI can render the route banner. */

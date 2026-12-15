@@ -234,9 +234,8 @@ async function resolveAndTrack(
   return result;
 }
 
-/** Whether this client is over the resolution rate limit. */
-async function overLimit(c: Context<{ Bindings: Env }>): Promise<boolean> {
-  if (!c.env.RESOLUTION_RATE_LIMITER) return false;
+/** The rate limiters' key for this client. */
+async function clientKey(c: Context<{ Bindings: Env }>): Promise<string> {
   // Bucket strictly by the Cloudflare-set connecting IP. The client-supplied
   // Authorization header must NEVER influence the key: it is attacker-chosen,
   // so keying on it lets a caller mint an unlimited stream of fresh buckets
@@ -246,9 +245,26 @@ async function overLimit(c: Context<{ Bindings: Env }>): Promise<boolean> {
     "SHA-256",
     new TextEncoder().encode(identity),
   );
-  const key = `client:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  return `client:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Whether this client is over the resolution rate limit. */
+async function overLimit(c: Context<{ Bindings: Env }>): Promise<boolean> {
+  if (!c.env.RESOLUTION_RATE_LIMITER) return false;
+  const key = await clientKey(c);
   const { success } = await c.env.RESOLUTION_RATE_LIMITER.limit({ key });
   return !success;
+}
+
+/**
+ * Whether this client may make one more MCP dereference that fetches a
+ * resource: a server-side GET of a URL a DID controller chose (plan §10).
+ */
+async function mayFetch(c: Context<{ Bindings: Env }>): Promise<boolean> {
+  if (!c.env.DEREFERENCE_RATE_LIMITER) return true;
+  const key = await clientKey(c);
+  const { success } = await c.env.DEREFERENCE_RATE_LIMITER.limit({ key });
+  return success;
 }
 
 /** The rate limit's answer outside the resolution routes (MCP, outbound health). */
@@ -364,7 +380,9 @@ app.post("/mcp", async (c) => {
       },
       400,
     );
-  const response = await handleMcp(request, c.env);
+  const response = await handleMcp(request, c.env, {
+    mayFetch: () => mayFetch(c),
+  });
   return response ? c.json(response) : c.body(null, 202);
 });
 app.get("/mcp", (c) =>

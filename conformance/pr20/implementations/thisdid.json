@@ -1,0 +1,1563 @@
+{
+  "name": "ThisDID",
+  "implementationVersion": "2.2.0",
+  "vectorsVersion": "0.1.0",
+  "date": "2026-12-15T08:19:15.527Z",
+  "harness": "https://github.com/decentralized-identity/cloud-did-resolver/blob/main/conformance/pr20/run.test.ts",
+  "results": {
+    "invalid-not-a-did-url": {
+      "error": "INVALID_DID_URL"
+    },
+    "invalid-uppercase-method": {
+      "error": "INVALID_DID_URL"
+    },
+    "resolution-error": {
+      "error": "DEREFERENCING_ERROR_RESOLUTION_ERROR"
+    },
+    "bare-did": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "fragment": {
+      "content": {
+        "id": "#key-1",
+        "type": "Multikey",
+        "controller": "did:test:deref",
+        "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+      },
+      "errors": []
+    },
+    "version-id": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "service-relative-param-relative-id": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-absolute-param-relative-id": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-relative-param-absolute-id": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-type-defines-strategy": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "default-service-handler-ignores-relative-ref": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-bare-name": {
+      "content": "<p>files/index.html</p>\n",
+      "errors": [],
+      "resourceUrl": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+    },
+    "service-not-found": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "multiple-service-parameters": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_MULTIPLE_SERVICE_PARAMETERS"
+      ]
+    },
+    "service-path-extension": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-path-dot-segments-inside": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-path-traversal": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-path-traversal-percent-encoded": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "service-path-not-prefixed": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_SERVICE_NOT_FOUND"
+      ]
+    },
+    "path-handler-longest-match-linked-resource": {
+      "content": {
+        "handler": "LinkedResource",
+        "id": "#SecuredImage"
+      },
+      "errors": []
+    },
+    "path-handler-path-service": {
+      "content": {
+        "resource": "image/x.json"
+      },
+      "errors": [],
+      "resourceUrl": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image//x.json"
+    },
+    "path-handler-segment-boundary": {
+      "content": {
+        "resource": "image/x.json"
+      },
+      "errors": [],
+      "resourceUrl": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/x.json"
+    },
+    "path-handler-root": {
+      "content": {
+        "resource": "root/other.json"
+      },
+      "errors": [],
+      "resourceUrl": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/other.json"
+    },
+    "path-handler-only-type": {
+      "content": {
+        "resource": "bare/y.json"
+      },
+      "errors": [],
+      "resourceUrl": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare//y.json"
+    },
+    "path-handler-tie": {
+      "content": {
+        "@context": [
+          "https://www.w3.org/ns/did/v1.1"
+        ],
+        "id": "did:test:deref",
+        "verificationMethod": [
+          {
+            "id": "#key-1",
+            "type": "Multikey",
+            "controller": "did:test:deref",
+            "publicKeyMultibase": "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+          }
+        ],
+        "authentication": [
+          "#key-1"
+        ],
+        "service": [
+          {
+            "id": "#files",
+            "type": "FileService",
+            "path": "/files/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/files/"
+          },
+          {
+            "id": "did:test:deref#mirror",
+            "type": "FileService",
+            "serviceEndpoint": [
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror-missing.json",
+              "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/mirror.json"
+            ]
+          },
+          {
+            "id": "#didcomm",
+            "type": "DIDCommMessaging",
+            "serviceEndpoint": {
+              "uri": "https://didcomm.example/inbox",
+              "accept": [
+                "didcomm/v2"
+              ]
+            }
+          },
+          {
+            "id": "#root",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/root/"
+          },
+          {
+            "id": "#image",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/image",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/image/"
+          },
+          {
+            "id": "#dupA",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-a/"
+          },
+          {
+            "id": "#dupB",
+            "type": [
+              "PathHandler",
+              "PathService"
+            ],
+            "path": "/dup",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/dup-b/"
+          },
+          {
+            "id": "#bare",
+            "type": "PathHandler",
+            "path": "/bare",
+            "serviceEndpoint": "https://wip-abramson.github.io/did-resolution-test-suite/did-url-dereferencing/fixtures/resources/bare/"
+          }
+        ],
+        "linkedResource": [
+          {
+            "id": "#SecuredImage",
+            "type": [
+              "PathHandler",
+              "LinkedResource"
+            ],
+            "path": "/image.png"
+          }
+        ]
+      },
+      "errors": [
+        "DEREFERENCING_ERROR_MULTIPLE_MATCHING_PATH_HANDLERS"
+      ]
+    }
+  }
+}

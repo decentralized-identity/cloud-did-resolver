@@ -98,7 +98,10 @@ Until then it followed the drafts published before 29 May 2025. What v1.0 means 
 
 - **A DID, never a DID URL.** `resolve` takes a DID alone
   ([§4.4](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#resolving-algorithm)): a path,
-  query or fragment after the DID is answered with `INVALID_DID` (400).
+  query or fragment after the DID is answered with `INVALID_DID` (400). DID URLs are dereferenced
+  instead, by the web app and the MCP tool `dereference_did_url` (see
+  [DID URL dereferencing](#did-url-dereferencing)); the specification defines no HTTPS binding for
+  dereferencing, so there is no REST endpoint for it.
 - **Errors are objects.** `didResolutionMetadata.error` is an
   [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) object whose `type` is a URL
   ([§8](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#errors)), such as
@@ -799,12 +802,46 @@ JSON-RPC batch requests are intentionally unsupported; notifications return HTTP
 resolver to AI agents / MCP clients as callable tools — point any MCP-compatible agent at
 `https://thisdid.com/mcp`:
 
-| Tool                  | Description                                                                                        | Args                                                                                                                                                                                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resolve_did`         | Resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects. | `did`; optional `versionId`, `versionTime`, `versionNumber` (did:webvh), `versionSequence` (did:cid), `state` and `gist` (did:iden3, did:polygonid), `noCache` (boolean), `accept`. The options are checked like the HTTP binding's query parameters. |
-| `list_did_methods`    | List configured DID method routes and featured methods.                                            | —                                                                                                                                                                                                                                                     |
-| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method.       | `method`                                                                                                                                                                                                                                              |
-| `get_resolver_health` | Report resolver service status.                                                                    | —                                                                                                                                                                                                                                                     |
+| Tool                  | Description                                                                                                                                                                                      | Args                                                                                                                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resolve_did`         | Resolve a W3C DID to its DID resolution result with routing metadata; errors are RFC 9457 objects.                                                                                               | `did`; optional `versionId`, `versionTime`, `versionNumber` (did:webvh), `versionSequence` (did:cid), `state` and `gist` (did:iden3, did:polygonid), `noCache` (boolean), `accept`. The options are checked like the HTTP binding's query parameters. |
+| `list_did_methods`    | List configured DID method routes and featured methods.                                                                                                                                          | —                                                                                                                                                                                                                                                     |
+| `describe_routing`    | Return the ordered fallback chain (ThisDID, GoPlausible, Godiddy, Archon, OYD) for a method.                                                                                                     | `method`                                                                                                                                                                                                                                              |
+| `get_resolver_health` | Report resolver service status.                                                                                                                                                                  | —                                                                                                                                                                                                                                                     |
+| `dereference_did_url` | Dereference a W3C DID URL (DID Resolution v1.0 §5): the content, or the error, with the §5.6 errors and warnings and a trace of every step. See [DID URL dereferencing](#did-url-dereferencing). | `didUrl`; optional `fetch` (boolean, default true), `resolvers` (`{"<method>" or "*": "thisdid" or an HTTPS binding endpoint}`), `promote` (default `["versionId", "versionTime"]`), `relativeRef` (boolean, default true).                           |
+
+<a id="did-url-dereferencing"></a>
+
+### DID URL dereferencing
+
+ThisDID dereferences DID URLs
+([DID Resolution v1.0 §5](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#dereferencing)) with the
+[GoPlausible DID URL Dereferencer](https://github.com/GoPlausible/did-url-dereferencer), an independent implementation of
+§5 with zero runtime dependencies, vendored as the submodule `vendor/did-url-dereferencer` and pinned to a commit. Its
+library holds every §5 rule; ThisDID configures it, in [src/dereference.ts](src/dereference.ts) for its servers and
+[web/src/lib/dereference.ts](web/src/lib/dereference.ts) for the web app.
+
+- **The web app.** A DID URL typed or pasted on thisdid.com (or opened as `thisdid.com/did:…?service=…#…`) is
+  dereferenced in the browser. Settings, kept in the browser only: the resolver to trust per DID method (ThisDID by
+  default, DIF's Universal Resolver, or another resolver's HTTPS binding endpoint), whether service resources are
+  fetched or only shown, `relativeRef`, and whether `versionId` and `versionTime` are passed to the resolver. Fetches
+  carry no cookies and no referrer. Where the browser will not let the page read a response (CORS), the resource URL
+  is shown and opened by navigation, labelled "not observed". HTML is shown as text; bytes by their size only.
+- **The MCP tool `dereference_did_url`.** The same algorithm on ThisDID's servers, with ThisDID's own resolution
+  in-process as the default resolver. A resource is fetched under fixed limits: `https:` only, public hosts only (never
+  ThisDID's own), 8 s per endpoint and 20 s in all, 1 MiB, at most 16 endpoints and 3 redirects, and a dedicated rate
+  limit of 30 fetching calls a minute per client (`DEREFERENCE_RATE_LIMITER`). `fetch: false` stops before the request
+  and returns the resource URLs. A resolver chosen by the caller passes the same destination checks and is asked
+  without following redirects. Nothing is recorded, and resource URLs are never logged.
+- **What it returns.** The specification defines no dereferencing result structure, so the outcome is ThisDID's own
+  object: `status` (`dereferenced`, `not-fetched` or `failed`), the content or the `error`, the
+  [§5.6](https://www.w3.org/TR/2026/CRD-did-resolution-1.0-20261130/#dereferencing-errors) errors carried with a
+  result, warnings, and the trace of every step with its section.
+- **Strategies.** Only those a specification defines: the Default Service Handler (§5.3) and Return DID Document
+  (§5.5). Method-specific strategies (did:webvh paths, did:cheqd resources) are not built yet.
+- **The WG's draft suite.** [conformance/pr20/](conformance/pr20/README.md) runs the DID WG's draft dereferencing
+  vectors ([w3c/did-resolution-test-suite PR #20](https://github.com/w3c/did-resolution-test-suite/pull/20)) through
+  the MCP tool's code: `npm run conformance:pr20`.
 
 ### Analytics (`/analytics`)
 

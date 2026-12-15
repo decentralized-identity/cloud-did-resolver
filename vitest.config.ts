@@ -10,6 +10,12 @@ export default defineConfig({
   // configs.
   resolve: {
     alias: [
+      // The DID URL dereferencer's package.json names its entry only in
+      // "exports", which a path alias does not read: point at the built entry.
+      {
+        find: /^@thisdid\/did-url-dereferencer$/,
+        replacement: `${vendor}did-url-dereferencer/lib/index.js`,
+      },
       { find: /^@thisdid\/(.+)$/, replacement: `${vendor}$1` },
       { find: /^did-resolver$/, replacement: `${vendor}did-resolver` },
     ],

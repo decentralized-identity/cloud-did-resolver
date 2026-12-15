@@ -57,6 +57,9 @@ interface Props {
   inputRef: RefObject<HTMLInputElement | null>;
   dark: boolean;
   stats: LiveStatsData | null;
+  /** The input is a DID URL: it is dereferenced, not resolved. */
+  didUrlMode: boolean;
+  onOpenDerefSettings: () => void;
 }
 
 export function Hero({
@@ -71,6 +74,8 @@ export function Hero({
   inputRef,
   dark,
   stats,
+  didUrlMode,
+  onOpenDerefSettings,
 }: Props) {
   const topMethods = (stats?.byMethod ?? [])
     .filter((m) => m.key && m.key !== "—")
@@ -263,7 +268,15 @@ export function Hero({
               }}
             >
               {resolving ? <Icon.Spinner /> : <Icon.Search />}
-              <span>{resolving ? "Resolving" : "Resolve"}</span>
+              <span>
+                {didUrlMode
+                  ? resolving
+                    ? "Dereferencing"
+                    : "Dereference"
+                  : resolving
+                    ? "Resolving"
+                    : "Resolve"}
+              </span>
             </button>
           </div>
           {resolving && (
@@ -298,6 +311,27 @@ export function Hero({
               }}
             >
               {error}
+            </div>
+          )}
+          {didUrlMode && !error && (
+            <div style={{ marginTop: 10, fontSize: 13, color: "var(--dim)" }}>
+              A DID URL: it is dereferenced in your browser (DID Resolution §5).
+              Fetching a service resource tells its host what was asked for and
+              when.{" "}
+              <button
+                onClick={onOpenDerefSettings}
+                style={{
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  color: "var(--accent-bright)",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: "pointer",
+                }}
+              >
+                Settings
+              </button>
             </div>
           )}
         </div>

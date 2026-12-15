@@ -64,5 +64,10 @@ jobs:
           for d in $(npm run -s vendor:list); do
             (cd vendor/$d && pnpm --pm-on-fail=ignore run format:check && pnpm --pm-on-fail=ignore test && pnpm --pm-on-fail=ignore run build) || exit 1
           done
+      # The GoPlausible DID URL Dereferencer: zero runtime dependencies, built
+      # with ThisDID's own TypeScript (no install of its own); its tests run in
+      # its own repository's CI. The gateway and the SPA bundle its lib/.
+      - name: Build the DID URL dereferencer (vendor/did-url-dereferencer)
+        run: npm run build:dereferencer
       - name: Verify ThisDID
         run: npm run check
