@@ -709,9 +709,10 @@ Base: `https://thisdid.com`
 **GoPlausible's Workers reach the same route through a service binding** (2026-12-15): `src/index.ts` exports the named
 entrypoint `ResolverBinding`, which serves `GET /1.0/identifiers/{did}` only. Its calls skip the per-client rate limit
 and the probation double-check, and are recorded nowhere: analytics count only the web app's and the public API's
-calls. A named entrypoint answers only Workers bound to it on ThisDID's Cloudflare account, never the internet. goplausible-worker's
-algo-worker binds to it for `did:pkh` and `did:sol`, PLAUSIBLE's Base and Solana holder DIDs. ThisDID sends GoPlausible
-only `did:algo` and `did:nfd`, so the two cannot loop.
+calls. A named entrypoint answers only Workers bound to it on ThisDID's Cloudflare account, never the internet. Every
+DID resolution PLAUSIBLE's Workers ask of ThisDID goes through it: goplausible-worker's algo-worker for every method but
+`did:algo` and `did:nfd`, and its main Worker and verifier for their own resolutions. ThisDID sends GoPlausible only
+`did:algo` and `did:nfd`, and the algo-worker never sends those two here, so the two cannot loop.
 
 ```bash
 curl -H 'Accept: application/did-resolution' https://thisdid.com/1.0/identifiers/did:web:identity.foundation
