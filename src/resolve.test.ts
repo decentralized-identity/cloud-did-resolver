@@ -654,6 +654,27 @@ describe("probation verification", () => {
     });
   });
 
+  it("skips probation when asked (ResolverBinding's calls): no upstream asked, no verification metadata", async () => {
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const onMismatch = vi.fn();
+    const probationEnv = {
+      ...env,
+      DRIVER_WEBVH: fakeDriver("webvh", doc("zDriverKey")),
+    } as Env;
+    const result = await resolveDid(DID, probationEnv, {
+      skipProbation: true,
+      onMismatch,
+    });
+    expect(result.didResolutionMetadata.provider).toBe("ThisDID");
+    expect(result.didResolutionMetadata.route).toBe("local");
+    expect(result.didDocument).toEqual(doc("zDriverKey"));
+    expect(result.didResolutionMetadata.verification).toBeUndefined();
+    expect(result.didResolutionMetadata.attempted).toEqual(["local"]);
+    expect(upstream).not.toHaveBeenCalled();
+    expect(onMismatch).not.toHaveBeenCalled();
+  });
+
   it("serves the deactivated side of a deactivation conflict (upstream deactivated)", async () => {
     vi.stubGlobal(
       "fetch",

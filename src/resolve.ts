@@ -824,6 +824,7 @@ async function resolveDidInner(
   // consulted — the edge result is served immediately, stamped unverified.
   let skippedVerification: VerificationMeta | undefined;
   if (
+    !hooks?.skipProbation &&
     PROBATION_METHODS.has(method) &&
     chain[0] === "local" &&
     !isVerificationExempt(method, trimmed)

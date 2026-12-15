@@ -51,7 +51,8 @@ const app = new Hono<{ Bindings: Env }>();
 
 /**
  * Requests that came in through the ResolverBinding entrypoint (a service binding from another Worker on this
- * account), never from the internet. Only that entrypoint adds to it.
+ * account), never from the internet. Only that entrypoint adds to it. They skip the rate limit and probation, and are
+ * recorded nowhere (owner, 2026-12-15).
  */
 const boundRequests = new WeakSet<Request>();
 
@@ -163,6 +164,9 @@ function track(
   did: string,
   result: ThisDidResolution,
 ) {
+  // A call through ResolverBinding is recorded nowhere: analytics count only
+  // the calls of the web app and the public API (owner, 2026-12-15).
+  if (boundRequests.has(c.req.raw)) return;
   try {
     // Only a syntactically valid DID is ever recorded (the routes refuse the
     // rest before resolution); its method is the DID Core method-name.
@@ -220,16 +224,20 @@ async function resolveAndTrack(
     result = await resolveDid(
       did,
       c.env,
-      {
-        // Probation disagreements are logged with both documents as evidence.
-        onMismatch: (record) => {
-          try {
-            c.executionCtx.waitUntil(recordMismatch(c.env, record));
-          } catch {
-            // evidence logging must never break resolution
-          }
-        },
-      },
+      // Probation disagreements are logged with both documents as evidence. A
+      // call through ResolverBinding gets no probation at all, and is recorded
+      // nowhere (owner, 2026-12-15).
+      boundRequests.has(c.req.raw)
+        ? { skipProbation: true }
+        : {
+            onMismatch: (record) => {
+              try {
+                c.executionCtx.waitUntil(recordMismatch(c.env, record));
+              } catch {
+                // evidence logging must never break resolution
+              }
+            },
+          },
       query,
       accept,
     );
@@ -592,8 +600,10 @@ const BOUND_PATH = "/1.0/identifiers/";
  * algo-worker resolves did:pkh and did:sol here, binding to this named entrypoint (`entrypoint = "ResolverBinding"`).
  * A named entrypoint is reachable only through a service binding from a Worker on this account, never from the
  * internet, so its requests skip the per-client rate limit: RESOLUTION_RATE_LIMITER keys on the client's IP, which a
- * Worker-to-Worker call does not have. Everything else is the public route's: the DID check, content negotiation,
- * resolution and analytics. Only GET /1.0/identifiers/{did} is served.
+ * Worker-to-Worker call does not have. No probation double-check runs for these calls, and nothing about them is
+ * recorded (no analytics row, no mismatch evidence): analytics count only the web app's and the public API's calls
+ * (owner, 2026-12-15). Everything else is the public route's: the DID check, content negotiation and resolution, with
+ * its fallback. Only GET /1.0/identifiers/{did} is served.
  */
 export class ResolverBinding extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {

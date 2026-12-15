@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import app, { ResolverBinding } from "./index";
 import type { Env } from "./types";
 
 const DID = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
+
+afterEach(() => vi.unstubAllGlobals());
 const URL_FOR = (path: string) => `https://thisdid.com${path}`;
 
 /** A did:key driver binding that answers one document. */
@@ -81,6 +83,110 @@ describe("ResolverBinding, the service-binding entrypoint (owner, 2026-12-15)", 
     const response = await app.fetch(resolution(), env, ctx);
     expect(response.status).toBe(429);
     expect(limiter.calls).toBe(1);
+  });
+
+  it("records a bound call nowhere, while the public route's call is recorded", async () => {
+    const { env } = setup();
+    const inserted: unknown[][] = [];
+    const statement = (sql: string) => {
+      let args: unknown[] = [];
+      const self = {
+        bind: (...values: unknown[]) => {
+          args = values;
+          return self;
+        },
+        run: async () => {
+          if (sql.includes("INSERT INTO resolutions")) inserted.push(args);
+          return { success: true, results: [] };
+        },
+        all: async () => ({ success: true, results: [] }),
+        first: async () => null,
+      };
+      return self;
+    };
+    (env as unknown as { DB: unknown }).DB = {
+      prepare: statement,
+      exec: async () => undefined,
+      batch: async () => [],
+    };
+    // Both calls hand their background work to waitUntil(); keep it, and wait
+    // for it, so that only what is never started can stay unrecorded.
+    const background: Promise<unknown>[] = [];
+    const ctx = {
+      waitUntil: (promise: Promise<unknown>) => void background.push(promise),
+      passThroughOnException: () => {},
+      props: {},
+    } as unknown as ExecutionContext;
+    const bound = new (
+      ResolverBinding as unknown as new (
+        ctx: ExecutionContext,
+        env: Env,
+      ) => ResolverBinding
+    )(ctx, env);
+    expect((await bound.fetch(resolution())).status).toBe(200);
+    await Promise.allSettled(background);
+    expect(inserted).toHaveLength(0);
+
+    // The same request from the internet (no rate limiter here) is recorded.
+    const publicEnv = { ...env, RESOLUTION_RATE_LIMITER: undefined } as Env;
+    expect((await app.fetch(resolution(), publicEnv, ctx)).status).toBe(200);
+    await Promise.allSettled(background);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toContain(DID);
+  });
+
+  it("runs no probation for a bound call, while the public route verifies", async () => {
+    const WEBVH = `did:webvh:Qm${"U".repeat(44)}:example.com`;
+    const { env, ctx } = setup();
+    const withWebvh = {
+      ...env,
+      RESOLUTION_RATE_LIMITER: undefined,
+      DRIVER_WEBVH: {
+        fetch: async () =>
+          Response.json({
+            protocol: 1,
+            result: {
+              didResolutionMetadata: { contentType: "application/did+json" },
+              didDocument: { id: WEBVH },
+              didDocumentMetadata: {},
+            },
+            driver: {
+              method: "webvh",
+              packageName: "test",
+              packageVersion: "0",
+              durationMs: 1,
+            },
+          }),
+      },
+    } as unknown as Env;
+    const upstream = vi.fn(async () =>
+      Response.json({
+        didResolutionMetadata: {},
+        didDocument: { id: WEBVH },
+        didDocumentMetadata: {},
+      }),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const request = () =>
+      resolution(`/1.0/identifiers/${encodeURIComponent(WEBVH)}`);
+    const bound = new (
+      ResolverBinding as unknown as new (
+        ctx: ExecutionContext,
+        env: Env,
+      ) => ResolverBinding
+    )(ctx, withWebvh);
+    const boundBody = (await (await bound.fetch(request())).json()) as {
+      didResolutionMetadata: { verification?: unknown; attempted: string[] };
+    };
+    expect(upstream).not.toHaveBeenCalled();
+    expect(boundBody.didResolutionMetadata.verification).toBeUndefined();
+    expect(boundBody.didResolutionMetadata.attempted).toEqual(["local"]);
+
+    const publicBody = (await (
+      await app.fetch(request(), withWebvh, ctx)
+    ).json()) as { didResolutionMetadata: { verification?: unknown } };
+    expect(upstream).toHaveBeenCalled();
+    expect(publicBody.didResolutionMetadata.verification).toBeDefined();
   });
 
   it("serves GET /1.0/identifiers/{did} only", async () => {

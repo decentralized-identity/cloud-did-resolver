@@ -72,6 +72,13 @@ export interface MismatchRecord {
 export interface ResolveHooks {
   /** Fired on every probation core mismatch, with both documents as evidence. */
   onMismatch?(record: MismatchRecord): void;
+  /**
+   * No probation double-check: the local driver's answer is served without an
+   * upstream asked to verify it, and without `verification` metadata. Set for
+   * calls through ResolverBinding (owner, 2026-12-15). Fallback after a failed
+   * step is unchanged.
+   */
+  skipProbation?: boolean;
 }
 
 /** NEAR implicit accounts are deterministic and unresolvable upstream — nothing to compare. */
