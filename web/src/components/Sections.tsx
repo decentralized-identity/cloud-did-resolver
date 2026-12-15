@@ -841,7 +841,7 @@ export function Footer() {
           <div className="footer-wordmark">
             this<span> DID</span>
           </div>
-          <div className="footer-subtitle">Universal DID Resolver</div>
+          <div className="footer-subtitle">Cloud and Edge DID Resolver</div>
         </div>
       </div>
 

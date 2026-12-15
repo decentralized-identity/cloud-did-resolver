@@ -1,6 +1,6 @@
 # ThisDID
 
-**ThisDID.com** is a [DIF](https://identity.foundation/) Universal DID Resolver built on
+**ThisDID.com** is a [DIF](https://identity.foundation/) cloud and edge DID resolver built on
 [W3C DID Core v1.0](https://www.w3.org/TR/2022/REC-did-core-20220719/): one endpoint that resolves any Decentralized
 Identifier and returns one unified DID resolution result through the DIF Universal Resolver HTTP
 interface. Which version of the W3C DID Resolution specification it follows is set out in

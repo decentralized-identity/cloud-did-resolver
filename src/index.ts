@@ -426,21 +426,21 @@ app.get("/docs", (c) =>
   c.html(
     '<!doctype html><html lang="en"><head><meta charset="utf-8"/>' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"/>' +
-      "<title>ThisDID DIF Universal DID Resolver API</title>" +
-      '<meta name="description" content="OpenAPI documentation for the ThisDID universal DID resolver — DIF Universal Resolver-compatible resolution, discovery and analytics endpoints."/>' +
+      "<title>ThisDID DIF Cloud and Edge DID Resolver API</title>" +
+      '<meta name="description" content="OpenAPI documentation for the ThisDID cloud and edge DID resolver — DIF Universal Resolver-compatible resolution, discovery and analytics endpoints."/>' +
       '<link rel="canonical" href="https://thisdid.com/docs"/>' +
       '<meta property="og:type" content="website"/>' +
       '<meta property="og:url" content="https://thisdid.com/docs"/>' +
       '<meta property="og:site_name" content="ThisDID"/>' +
       '<meta property="og:title" content="ThisDID · Resolver API Docs"/>' +
-      '<meta property="og:description" content="OpenAPI documentation for the ThisDID universal DID resolver."/>' +
+      '<meta property="og:description" content="OpenAPI documentation for the ThisDID cloud and edge DID resolver."/>' +
       '<meta property="og:image" content="https://thisdid.com/poster.png"/>' +
       '<meta property="og:image:width" content="1599"/>' +
       '<meta property="og:image:height" content="1165"/>' +
-      '<meta property="og:image:alt" content="ThisDID — the DIF universal resolver that distributes DID resolution"/>' +
+      '<meta property="og:image:alt" content="ThisDID home page: a DID input and the routing of DID resolution to the ThisDID drivers and other resolvers"/>' +
       '<meta name="twitter:card" content="summary_large_image"/>' +
       '<meta name="twitter:title" content="ThisDID · Resolver API Docs"/>' +
-      '<meta name="twitter:description" content="OpenAPI documentation for the ThisDID universal DID resolver."/>' +
+      '<meta name="twitter:description" content="OpenAPI documentation for the ThisDID cloud and edge DID resolver."/>' +
       '<meta name="twitter:image" content="https://thisdid.com/poster.png"/>' +
       '<link rel="icon" href="/favicon.png" type="image/png"/></head><body>' +
       SwaggerUI({ url: "/openapi.json" }) +
@@ -556,7 +556,7 @@ app.get("/:did{did:.+}", async (c) => {
 app.get("/", async (c) => {
   if (wantsJson(c.req.header("accept"))) {
     return c.json({
-      service: "ThisDID Universal Resolver",
+      service: "ThisDID Cloud and Edge DID Resolver",
       spec: "/openapi.json",
       docs: "/docs",
       resolve: "/1.0/identifiers/{did}",

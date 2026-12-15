@@ -19,25 +19,25 @@ export function renderDashboard(): string {
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>ThisDID · Analytics</title>
-<meta name="description" content="Live, GDPR-friendly analytics for the ThisDID universal DID resolver — requests, latency, providers, methods and geography."/>
+<meta name="description" content="Live, GDPR-friendly analytics for the ThisDID cloud and edge DID resolver — requests, latency, providers, methods and geography."/>
 <link rel="canonical" href="https://thisdid.com/analytics"/>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="https://thisdid.com/analytics"/>
 <meta property="og:site_name" content="ThisDID"/>
 <meta property="og:title" content="ThisDID · Resolver Analytics"/>
-<meta property="og:description" content="Live, GDPR-friendly analytics for the ThisDID universal DID resolver — requests, latency, providers, methods and geography."/>
+<meta property="og:description" content="Live, GDPR-friendly analytics for the ThisDID cloud and edge DID resolver — requests, latency, providers, methods and geography."/>
 <meta property="og:locale" content="en_US"/>
 <meta property="og:image" content="https://thisdid.com/poster.png"/>
 <meta property="og:image:secure_url" content="https://thisdid.com/poster.png"/>
 <meta property="og:image:type" content="image/png"/>
 <meta property="og:image:width" content="1599"/>
 <meta property="og:image:height" content="1165"/>
-<meta property="og:image:alt" content="ThisDID — the DIF universal resolver that distributes DID resolution"/>
+<meta property="og:image:alt" content="ThisDID home page: a DID input and the routing of DID resolution to the ThisDID drivers and other resolvers"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="ThisDID · Resolver Analytics"/>
-<meta name="twitter:description" content="Live, GDPR-friendly analytics for the ThisDID universal DID resolver — requests, latency, providers, methods and geography."/>
+<meta name="twitter:description" content="Live, GDPR-friendly analytics for the ThisDID cloud and edge DID resolver — requests, latency, providers, methods and geography."/>
 <meta name="twitter:image" content="https://thisdid.com/poster.png"/>
-<meta name="twitter:image:alt" content="ThisDID — the DIF universal resolver that distributes DID resolution"/>
+<meta name="twitter:image:alt" content="ThisDID home page: a DID input and the routing of DID resolution to the ThisDID drivers and other resolvers"/>
 <link rel="icon" href="/favicon.png" type="image/png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>

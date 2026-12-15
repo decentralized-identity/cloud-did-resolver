@@ -158,7 +158,7 @@ export function Hero({
             margin: "0 0 18px",
           }}
         >
-          The DIF universal resolver that{" "}
+          The DIF cloud and edge resolver that{" "}
           <span
             style={{
               background: "linear-gradient(115deg,var(--accent),var(--twist))",
@@ -180,9 +180,9 @@ export function Hero({
             maxWidth: 540,
           }}
         >
-          DIF ThisDID universally resolves any W3C Decentralized Identifier. A
-          smart rules engine matches every DID to its method driver or a
-          fallback resolver and returns one unified resolution result. One
+          DIF ThisDID resolves W3C Decentralized Identifiers in the cloud and at
+          the edge. A smart rules engine matches every DID to its method driver
+          or a fallback resolver and returns one unified resolution result. One
           endpoint, every DID, every resolver.
         </p>
 
@@ -510,7 +510,7 @@ export function Hero({
             fontWeight: 600,
           }}
         >
-          UNIVERSAL RESOLVER
+          CLOUD AND EDGE RESOLVER
         </div>
       </div>
     </section>

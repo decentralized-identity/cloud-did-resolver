@@ -2,7 +2,7 @@
   "name": "thisdid",
   "version": "2.2.0",
   "private": true,
-  "description": "ThisDID.com — DIF Universal W3C DID Resolver.",
+  "description": "ThisDID.com — DIF cloud and edge W3C DID resolver.",
   "type": "module",
   "engines": {
     "node": ">=22.12"
