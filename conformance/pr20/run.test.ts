@@ -156,7 +156,9 @@ it("runs the suite's vectors through ThisDID's dereferencing", async () => {
     version: string;
   };
   const report = {
-    name: "ThisDID",
+    // The library is named too: ThisDID runs the GoPlausible DID URL
+    // Dereferencer, so the two results files are one implementation.
+    name: "ThisDID (GoPlausible DID URL Dereferencer)",
     implementationVersion: pkg.version,
     vectorsVersion: version,
     date: new Date().toISOString(),

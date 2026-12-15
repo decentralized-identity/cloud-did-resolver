@@ -25,7 +25,8 @@ reports its own results in the suite's format.
   harnesses in the submodule (`conformance/pr20/` and `conformance/proposed/`).
 
 ThisDID uses the GoPlausible DID URL Dereferencer as its library, so ThisDID's results and the dereferencer's are one
-implementation of the algorithm in two deployments, not two independent implementations.
+implementation of the algorithm in two deployments, not two independent implementations. The results file says so in its
+`name`, "ThisDID (GoPlausible DID URL Dereferencer)", which the suite's report shows as the column title.
 
 ## Results
 

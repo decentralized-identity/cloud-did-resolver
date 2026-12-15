@@ -1,8 +1,8 @@
 {
-  "name": "ThisDID",
+  "name": "ThisDID (GoPlausible DID URL Dereferencer)",
   "implementationVersion": "2.2.0",
   "vectorsVersion": "0.1.0",
-  "date": "2026-12-15T08:19:15.527Z",
+  "date": "2026-12-15T10:42:19.880Z",
   "harness": "https://github.com/decentralized-identity/cloud-did-resolver/blob/main/conformance/pr20/run.test.ts",
   "results": {
     "invalid-not-a-did-url": {
