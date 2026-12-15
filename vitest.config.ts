@@ -10,6 +10,13 @@ export default defineConfig({
   // configs.
   resolve: {
     alias: [
+      // The Workers runtime's own module, which Node does not have.
+      {
+        find: /^cloudflare:workers$/,
+        replacement: fileURLToPath(
+          new URL("./test/stubs/cloudflare-workers.ts", import.meta.url),
+        ),
+      },
       // The DID URL dereferencer's package.json names its entry only in
       // "exports", which a path alias does not read: point at the built entry.
       {

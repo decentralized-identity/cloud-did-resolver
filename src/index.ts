@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { SwaggerUI } from "@hono/swagger-ui";
@@ -47,6 +48,12 @@ import type { Context } from "hono";
 import type { Env, ThisDidResolution } from "./types";
 
 const app = new Hono<{ Bindings: Env }>();
+
+/**
+ * Requests that came in through the ResolverBinding entrypoint (a service binding from another Worker on this
+ * account), never from the internet. Only that entrypoint adds to it.
+ */
+const boundRequests = new WeakSet<Request>();
 
 app.use("/1.0/*", cors());
 app.use("/methods", cors());
@@ -251,6 +258,9 @@ async function clientKey(c: Context<{ Bindings: Env }>): Promise<string> {
 /** Whether this client is over the resolution rate limit. */
 async function overLimit(c: Context<{ Bindings: Env }>): Promise<boolean> {
   if (!c.env.RESOLUTION_RATE_LIMITER) return false;
+  // A Worker calling through ResolverBinding has no client IP to key on, and is
+  // one of ours: not rate-limited (owner, 2026-12-15).
+  if (boundRequests.has(c.req.raw)) return false;
   const key = await clientKey(c);
   const { success } = await c.env.RESOLUTION_RATE_LIMITER.limit({ key });
   return !success;
@@ -573,3 +583,30 @@ app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 app.onError(() => problemResponse(problemFor("internalError"), 500));
 
 export default app;
+
+/** The only path ResolverBinding serves. */
+const BOUND_PATH = "/1.0/identifiers/";
+
+/**
+ * DID resolution for GoPlausible's Workers over a Cloudflare service binding (owner, 2026-12-15): goplausible-worker's
+ * algo-worker resolves did:pkh and did:sol here, binding to this named entrypoint (`entrypoint = "ResolverBinding"`).
+ * A named entrypoint is reachable only through a service binding from a Worker on this account, never from the
+ * internet, so its requests skip the per-client rate limit: RESOLUTION_RATE_LIMITER keys on the client's IP, which a
+ * Worker-to-Worker call does not have. Everything else is the public route's: the DID check, content negotiation,
+ * resolution and analytics. Only GET /1.0/identifiers/{did} is served.
+ */
+export class ResolverBinding extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    if (!new URL(request.url).pathname.startsWith(BOUND_PATH)) {
+      return new Response(
+        JSON.stringify({
+          error: "notFound",
+          message: `This binding serves GET ${BOUND_PATH}{did} only.`,
+        }),
+        { status: 404, headers: { "content-type": "application/json" } },
+      );
+    }
+    boundRequests.add(request);
+    return app.fetch(request, this.env, this.ctx);
+  }
+}
