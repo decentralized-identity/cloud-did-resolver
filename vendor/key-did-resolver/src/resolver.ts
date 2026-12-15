@@ -12,9 +12,41 @@
  * Worker and the CLI share.
  */
 import { getResolver as coreGetResolver } from "key-did-resolver";
-import type { ResolverRegistry } from "did-resolver";
+import type {
+  DIDResolutionResult,
+  DIDResolver,
+  ResolverRegistry,
+} from "did-resolver";
 
-/** did:key needs no configuration: the identifier encodes its own document. */
+const DID_LD_JSON = "application/did+ld+json";
+
+/**
+ * did:key needs no configuration: the identifier encodes its own document.
+ *
+ * The documents follow the did:key specification (v0.9) with publicKeyFormat
+ * `Multikey` (owner, 2026-12-15): every method is a `Multikey` whose
+ * `publicKeyMultibase` is the identifier, and an Ed25519 key's X25519
+ * key-agreement method is a `Multikey` too. Their JSON-LD representation needs
+ * the context the specification names for `Multikey`,
+ * https://www.w3.org/ns/did/v1.1, which does not resolve yet (2026-12-15: W3C
+ * answers 300, "not found"). Until it does, only application/did+json is served
+ * and application/did+ld+json is `representationNotSupported` (owner,
+ * 2026-12-15), so no JSON-LD processor is handed a context it cannot load.
+ */
 export function getResolver(): ResolverRegistry {
-  return coreGetResolver() as ResolverRegistry;
+  const resolveKey = (coreGetResolver() as ResolverRegistry).key as DIDResolver;
+  const key: DIDResolver = async (did, parsed, resolver, options) => {
+    if (options.accept === DID_LD_JSON) return representationNotSupported();
+    return resolveKey(did, parsed, resolver, options);
+  };
+  return { key };
+}
+
+function representationNotSupported(): DIDResolutionResult {
+  return {
+    didResolutionMetadata: { error: "representationNotSupported" },
+    didDocument: null,
+    // DID Resolution: an unsuccessful resolution carries no document metadata.
+    didDocumentMetadata: {},
+  };
 }

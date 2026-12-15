@@ -19,7 +19,13 @@ const result = await resolver.resolve("did:key:z6MktvqCyLxTsXUH1tUZncNdVeEZ7hNh7
 ```
 
 did:key needs no configuration and no network access: the identifier encodes
-its own document.
+its own document. Documents follow the did:key specification (v0.9) with the
+`Multikey` publicKeyFormat: every verification method is a `Multikey` whose
+`publicKeyMultibase` is the identifier, and an Ed25519 key's X25519
+key-agreement method is a `Multikey` referenced from `keyAgreement`. Only
+`application/did+json` is served: `application/did+ld+json` answers
+`representationNotSupported` until the context the specification names for
+`Multikey` (`https://www.w3.org/ns/did/v1.1`) resolves.
 
 ## Command line
 

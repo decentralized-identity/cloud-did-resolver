@@ -5,14 +5,15 @@
  * (https://danubetech.github.io/did-method-dns/) over DNS-over-HTTPS:
  * sequential URI records `_key1._did.<domain>`, `_key2._did.<domain>`, … each
  * holding a did:key DID whose verification material is merged into the
- * resolved document. The first method imported from `_keyN` keeps the spec's
- * `<did>#keyN` id; any further methods of the same did:key (including methods
- * embedded inside its relationship arrays, e.g. the derived X25519 key in an
- * Ed25519 did:key's `keyAgreement`) get an ordinal suffix (`<did>#keyN-1`, …)
- * so ids stay unique, and each relationship is rewritten through the
- * old-id → new-id map so every purpose points at the key that actually holds
- * it. did:key targets are resolved deterministically offline via
- * `key-did-resolver` — the only network I/O is the DoH lookup.
+ * resolved document. Each imported method keeps its did:key's own multibase
+ * fragment as its id fragment (`<did>#z6Mk…`, as the Danube Tech reference
+ * driver and the did:dns specification's example do), so ids stay unique. An
+ * Ed25519 did:key's X25519 agreement key (a `verificationMethod` entry
+ * referenced from `keyAgreement`, did:key v0.9; or embedded in `keyAgreement`,
+ * as older documents did) is imported the same way, and each relationship is
+ * rewritten through the old-id → new-id map so every purpose points at the key
+ * that actually holds it. did:key targets are resolved deterministically
+ * offline via `key-did-resolver` — the only network I/O is the DoH lookup.
  */
 import {
   Resolver,

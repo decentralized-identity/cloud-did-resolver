@@ -56,18 +56,17 @@ describe("did:dns DIF driver", () => {
     const doc = result.didDocument;
     expect(doc?.id).toBe(DID);
     // The Ed25519 did:key expands to two methods: the signing key itself and
-    // the X25519 agreement key embedded in the did:key doc's `keyAgreement`.
+    // its X25519 agreement key, both Multikey (did:key v0.9), the agreement key
+    // in the did:key doc's verificationMethod and referenced from keyAgreement.
     expect(doc?.verificationMethod).toHaveLength(2);
     expect(doc?.verificationMethod?.[0]?.id).toBe(`${DID}#${ED_FRAG}`);
     expect(doc?.verificationMethod?.[0]?.controller).toBe(DID);
-    expect(doc?.verificationMethod?.[0]?.type).toBe(
-      "Ed25519VerificationKey2018",
-    );
+    expect(doc?.verificationMethod?.[0]?.type).toBe("Multikey");
+    expect(doc?.verificationMethod?.[0]?.publicKeyMultibase).toBe(ED_FRAG);
     expect(doc?.verificationMethod?.[1]?.id).toBe(`${DID}#${X25519_FRAG}`);
     expect(doc?.verificationMethod?.[1]?.controller).toBe(DID);
-    expect(doc?.verificationMethod?.[1]?.type).toBe(
-      "X25519KeyAgreementKey2019",
-    );
+    expect(doc?.verificationMethod?.[1]?.type).toBe("Multikey");
+    expect(doc?.verificationMethod?.[1]?.publicKeyMultibase).toBe(X25519_FRAG);
     // Every id is unique and each relationship points at the key that
     // actually holds that capability — the signing key never gains
     // keyAgreement, the agreement key never gains authentication.

@@ -78,8 +78,16 @@ own toolchain (see the list further down). What each fork changes:
   spec's `V` → authentication mapping.
 - `js-did`: additionally **corrected and hardened** — `key-did-resolver`
   enforces the did:key multicodec length table, decodes secp256k1 points,
-  reports an unsupported multicodec explicitly, and emits the DID Core context
-  plus the suite contexts (it emitted the legacy `w3id.org/did/v1` alias);
+  reports an unsupported multicodec explicitly, and (since 2026-12-15, the
+  owner's choice of did:key v0.9's `Multikey` publicKeyFormat) builds every
+  verification method as a `Multikey` whose `publicKeyMultibase` is the
+  identifier, with an Ed25519 key's X25519 key-agreement method a `Multikey`
+  in `verificationMethod` referenced by id from `keyAgreement` (Document
+  Creation Algorithm steps 8.2, 8.3; the specification's own example embeds it
+  instead, which contradicts those steps), and for JSON-LD the context the
+  Context Creation Algorithm gives (`https://www.w3.org/ns/did/v1`, then
+  `https://www.w3.org/ns/did/v1.1`); ThisDID's wrapper refuses JSON-LD until
+  that v1.1 context resolves;
   `pkh-did-resolver` validates accounts against the CAIP-10 namespace profiles
   (`src/validate.ts`: eip155 hex + EIP-55, bip122 base58check/bech32 per
   chain, with the bech32 witness program decoded and length-checked per
