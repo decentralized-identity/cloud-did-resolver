@@ -4,15 +4,26 @@ A `did:dns` driver for the DIF
 [`did-resolver`](https://github.com/decentralized-identity/did-resolver) interface — a clean-room
 implementation of the
 [did:dns method specification](https://danubetech.github.io/did-method-dns/) over
-**DNS-over-HTTPS**, matching the reference (Java) Universal Resolver driver's behavior:
+**DNS-over-HTTPS**. Where the specification's Read text and its example disagree, it follows the
+text (2026-12-15):
 
 1. Query URI records at `_key1._did.<domain>`, `_key2._did.<domain>`, … sequentially until a
-   name yields no record (bounded by `maxKeys`, default 10).
-2. Each record's target must be a `did:key` DID — resolved **deterministically offline** via
-   `key-did-resolver` (the only network I/O is the DoH lookup itself).
-3. Verification methods are merged into the resolved document with ids rewritten to
-   `<did>#keyN` and `controller` set to the input DID; relationship arrays follow the target
-   key documents.
+   name yields no record (bounded by `maxKeys`, default 10). The specification does not say how
+   record names are found; this is the reference (Java) Universal Resolver driver's convention.
+2. Each record whose target is a `did:key` DID makes one verification method: the did:key is
+   resolved **deterministically offline** via `key-did-resolver` (the only network I/O is the DoH
+   lookup itself), and its signature verification method is copied with `id` `<did>#<id>`, where
+   `<id>` is the record name's label (`key1`), and `controller` the input DID. Other records are
+   ignored.
+3. `authentication` and `assertionMethod` hold each method's id. (The specification's example
+   uses the did:key fragment as the id, copies the X25519 key-agreement key too and lists every
+   relationship; its text does not.)
+4. `notFound` only when the domain name does not exist (NXDOMAIN); an existing domain without
+   matching records resolves to a document with only its `id`.
+5. Only `application/did+json` is served (no `@context`): the methods are did:key `Multikey`
+   methods, whose JSON-LD context (`https://www.w3.org/ns/did/v1.1`, named by the did:key
+   specification) does not resolve yet, so `application/did+ld+json` answers
+   `representationNotSupported`, as for did:key.
 
 Both URI record encodings are handled: presentation format (`100 10 "did:key:…"`) and the
 RFC 3597 generic wire format Cloudflare DoH returns for the URI type.

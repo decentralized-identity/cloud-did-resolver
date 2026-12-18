@@ -474,7 +474,7 @@ was resolved. Change a method's routing by editing `ROUTE_CHAINS` in the registr
 
 #### Probation double-checking (new-driver guarantee)
 
-Newly added TS Universal Resolver drivers (currently `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `dns`, `ens`, `cid`, `sol`, `iden3`, `polygonid`, `hedera`, `xrpl`, `iota`, `empe`, `dht`, `tz`, `ion`, `oyd`) carry a **New · under test**
+Newly added TS Universal Resolver drivers (currently `webvh`, `plc`, `ebsi`, `near`, `jwk`, `cheqd`, `ens`, `cid`, `sol`, `iden3`, `polygonid`, `hedera`, `xrpl`, `iota`, `empe`, `dht`, `tz`, `ion`, `oyd`, `nfd`; `dns` graduated on 2026-12-15, because its driver follows the did:dns specification's Read text where the upstream reference driver follows its example) carry a **New · under test**
 badge and run under a guarantee mechanism **wherever an independent verifier exists**: when a
 capable upstream is configured for the method, every ThisDID resolution is executed **in parallel**
 with that redundant upstream, and the two documents' security core (document

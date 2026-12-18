@@ -3,22 +3,26 @@
  *
  * A clean-room implementation of the did:dns method specification
  * (https://danubetech.github.io/did-method-dns/) over DNS-over-HTTPS:
- * sequential URI records `_key1._did.<domain>`, `_key2._did.<domain>`, … each
- * holding a did:key DID whose verification material is merged into the
- * resolved document. Each imported method keeps its did:key's own multibase
- * fragment as its id fragment (`<did>#z6Mk…`, as the Danube Tech reference
- * driver and the did:dns specification's example do), so ids stay unique. An
- * Ed25519 did:key's X25519 agreement key (a `verificationMethod` entry
- * referenced from `keyAgreement`, did:key v0.9; or embedded in `keyAgreement`,
- * as older documents did) is imported the same way, and each relationship is
- * rewritten through the old-id → new-id map so every purpose points at the key
- * that actually holds it. did:key targets are resolved deterministically
- * offline via `key-did-resolver` — the only network I/O is the DoH lookup.
+ * sequential URI records `_key1._did.<domain>`, `_key2._did.<domain>`, … (the
+ * specification does not say how record names are found; this is the
+ * reference driver's convention) each holding a did:key DID. The document is
+ * built by the specification's Read text, not its example, where the two
+ * disagree (owner, 2026-12-15):
+ * - each did:key is resolved offline via `key-did-resolver` (the only network
+ *   I/O is DoH), and its signature verification method (the first, did:key's
+ *   Document Creation Algorithm step 6) is copied with `id` `<did>#<id>`, `<id>`
+ *   the record name's label (`key1`), and `controller` the input DID;
+ * - `authentication` and `assertionMethod` hold each method's id;
+ * - notFound only when the domain name does not exist (step 4); an existing
+ *   domain without matching records resolves to a document with only its `id`.
+ * The example instead uses the did:key's fragment as id, copies the X25519
+ * key-agreement key too and lists every relationship.
  */
 import {
   Resolver,
   type DIDDocument,
   type DIDResolutionResult,
+  type DIDResolver,
   type ResolverRegistry,
   type VerificationMethod,
 } from "did-resolver";
@@ -34,20 +38,24 @@ export interface DnsResolverOptions {
 }
 
 const DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query";
+/**
+ * The one representation served. The verification methods are copied from
+ * did:key documents, which are `Multikey` (did:key v0.9); their JSON-LD
+ * representation needs the context the did:key specification names for
+ * `Multikey`, https://www.w3.org/ns/did/v1.1, which does not resolve yet
+ * (2026-12-15). So, as for did:key, only application/did+json is served and
+ * application/did+ld+json is `representationNotSupported` (owner, 2026-12-15).
+ * Until then every document was labelled application/did+ld+json with only the
+ * DID Core 1.0 context, which defines none of its key terms, and
+ * application/did+json was refused.
+ */
+const DID_JSON = "application/did+json";
 const DEFAULT_TIMEOUT_MS = 6000;
 const DEFAULT_MAX_KEYS = 10;
 /** DNS messages cap at 64 KiB; anything past this bound is not a DoH answer. */
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const DOMAIN_RE =
   /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)+$/i;
-
-const RELATIONSHIPS = [
-  "authentication",
-  "assertionMethod",
-  "capabilityInvocation",
-  "capabilityDelegation",
-  "keyAgreement",
-] as const;
 
 function errorResult(error: string, message?: string): DIDResolutionResult {
   return {
@@ -132,8 +140,12 @@ export function getResolver(options?: DnsResolverOptions): ResolverRegistry {
   const maxKeys = options?.maxKeys ?? DEFAULT_MAX_KEYS;
   const keyResolver = new Resolver(getKeyResolver() as ResolverRegistry);
 
-  async function lookup(fqdn: string): Promise<string | undefined> {
-    const url = `${dohUrl}?name=${encodeURIComponent(fqdn)}&type=URI`;
+  /** One DoH query: the answer, or an error for anything but NOERROR / NXDOMAIN. */
+  async function query(
+    name: string,
+    type: string,
+  ): Promise<{ Status?: number; Answer?: DohAnswer[] }> {
+    const url = `${dohUrl}?name=${encodeURIComponent(name)}&type=${type}`;
     const response = await fetch(url, {
       headers: { accept: "application/dns-json" },
       signal: AbortSignal.timeout(timeoutMs),
@@ -148,11 +160,22 @@ export function getResolver(options?: DnsResolverOptions): ResolverRegistry {
     if (payload.Status !== 0 && payload.Status !== 3) {
       throw new Error(`DNS status ${payload.Status}`);
     }
+    return payload;
+  }
+
+  /** The target of the URI record at `fqdn`, if any. */
+  async function lookup(fqdn: string): Promise<string | undefined> {
+    const payload = await query(fqdn, "URI");
     const record = (payload.Answer ?? []).find((a) => a.type === 256);
     return record ? uriRecordTarget(record.data) : undefined;
   }
 
-  const dns = async (did: string): Promise<DIDResolutionResult> => {
+  /** Whether the domain name exists: NXDOMAIN (status 3) means it does not. */
+  async function domainExists(domain: string): Promise<boolean> {
+    return (await query(domain, "SOA")).Status !== 3;
+  }
+
+  const dns: DIDResolver = async (did, _parsed, _resolver, options = {}) => {
     try {
       const segments = did.split(":");
       if (segments.length !== 3) return errorResult("invalidDid");
@@ -160,66 +183,44 @@ export function getResolver(options?: DnsResolverOptions): ResolverRegistry {
       if (!DOMAIN_RE.test(domain) || domain.length > 253) {
         return errorResult("invalidDid");
       }
-
-      const contexts = new Set<string>(["https://www.w3.org/ns/did/v1"]);
-      const verificationMethod: VerificationMethod[] = [];
-      const relationships: Record<string, string[]> = {};
-
-      for (let i = 1; i <= maxKeys; i++) {
-        const keyId = `key${i}`;
-        const target = await lookup(`_${keyId}._did.${domain}`);
-        if (!target) break;
-        if (!target.startsWith("did:key:")) continue; // per reference driver
-
-        const resolved = await keyResolver.resolve(target);
-        const keyDoc = resolved.didDocument;
-        if (!keyDoc) continue;
-
-        for (const ctx of Array.isArray(keyDoc["@context"])
-          ? (keyDoc["@context"] as string[])
-          : []) {
-          if (typeof ctx === "string") contexts.add(ctx);
-        }
-        const idMap = new Map<string, string>();
-        const importMethod = (vm: VerificationMethod): string => {
-          const known = idMap.get(vm.id);
-          if (known) return known;
-          // Use the did:key's own multibase fragment as the id fragment, matching
-          // the Danube Tech reference driver and the did:dns spec example
-          // (e.g. `#z6Mk…`) — not a positional `#keyN`.
-          const hash = vm.id.indexOf("#");
-          const fragment = hash >= 0 ? vm.id.slice(hash + 1) : keyId;
-          const newId = `${did}#${fragment}`;
-          idMap.set(vm.id, newId);
-          verificationMethod.push({ ...vm, id: newId, controller: did });
-          return newId;
-        };
-        for (const vm of keyDoc.verificationMethod ?? []) importMethod(vm);
-        for (const rel of RELATIONSHIPS) {
-          const entries = keyDoc[rel] ?? [];
-          if (!Array.isArray(entries)) continue;
-          for (const entry of entries) {
-            const mapped =
-              typeof entry === "string"
-                ? idMap.get(entry) // dangling references are dropped
-                : importMethod(entry);
-            if (!mapped) continue;
-            const list = (relationships[rel] ??= []);
-            if (!list.includes(mapped)) list.push(mapped);
-          }
-        }
+      if ((options.accept ?? DID_JSON) !== DID_JSON) {
+        return errorResult("representationNotSupported");
       }
 
-      if (verificationMethod.length === 0) return errorResult("notFound");
+      const verificationMethod: VerificationMethod[] = [];
+      const authentication: string[] = [];
+      const assertionMethod: string[] = [];
 
-      const didDocument: DIDDocument = {
-        "@context": [...contexts],
-        id: did,
-        verificationMethod,
-        ...relationships,
-      };
+      for (let i = 1; i <= maxKeys; i++) {
+        const label = `key${i}`;
+        const target = await lookup(`_${label}._did.${domain}`);
+        if (!target) break;
+        // Only a did:key DID makes a verification method; other records are ignored.
+        if (!target.startsWith("did:key:")) continue;
+        const keyDoc = (await keyResolver.resolve(target)).didDocument;
+        const signing = keyDoc?.verificationMethod?.[0];
+        if (!signing) continue;
+        const id = `${did}#${label}`;
+        const { id: _keyId, controller: _keyController, ...material } = signing;
+        verificationMethod.push({ id, controller: did, ...material });
+        authentication.push(id);
+        assertionMethod.push(id);
+      }
+
+      let didDocument: DIDDocument;
+      if (verificationMethod.length === 0) {
+        if (!(await domainExists(domain))) return errorResult("notFound");
+        didDocument = { id: did };
+      } else {
+        didDocument = {
+          id: did,
+          verificationMethod,
+          authentication,
+          assertionMethod,
+        };
+      }
       return {
-        didResolutionMetadata: { contentType: "application/did+ld+json" },
+        didResolutionMetadata: { contentType: DID_JSON },
         didDocument,
         didDocumentMetadata: {},
       };

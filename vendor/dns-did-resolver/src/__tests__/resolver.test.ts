@@ -7,18 +7,31 @@ const DANUBE_HEX =
 const DANUBE_TARGET =
   "did:key:z6MkjvBkt8ETnxXGBFPSGgYKb43q7oNHLX8BiYSPcXVG6gY6";
 const DID = "did:dns:danubetech.com";
-// VM fragments are the did:key's own multibase (matching the Danube Tech
-// reference driver + the did:dns spec example), not positional #keyN.
-const ED_FRAG = DANUBE_TARGET.slice("did:key:".length);
-const X25519_FRAG = "z6LShpe5Jrd7ia4pvPRjqx8HXYGJxKWGyF1bWtCmD2j48X6s";
+// The did:dns spec's Read text (owner, 2026-12-15): a method's id is
+// <did>#<id>, <id> the record name's label (_key1 → key1); its material is the
+// did:key's signature method.
+const ED_MULTIBASE = DANUBE_TARGET.slice("did:key:".length);
 
-const resolve = (did: string) =>
+const resolve = (did: string, accept?: string) =>
   getResolver({ dohUrl: "https://doh.test/dns-query" }).dns(
     did,
     null as never,
     null as never,
-    {},
+    accept ? { accept } : {},
   );
+
+/** A DoH stub answering _key1._did.danubetech.com with the live record. */
+const danubeDoh = () =>
+  vi.fn(async (input: RequestInfo | URL) => {
+    const name = new URL(String(input)).searchParams.get("name");
+    if (name === "_key1._did.danubetech.com") {
+      return Response.json({
+        Status: 0,
+        Answer: [{ name, type: 256, TTL: 86400, data: DANUBE_HEX }],
+      });
+    }
+    return Response.json({ Status: 0 });
+  });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -53,40 +66,104 @@ describe("did:dns DIF driver", () => {
     );
     const result = await resolve(DID);
     expect(result.didResolutionMetadata.error).toBeUndefined();
-    const doc = result.didDocument;
-    expect(doc?.id).toBe(DID);
-    // The Ed25519 did:key expands to two methods: the signing key itself and
-    // its X25519 agreement key, both Multikey (did:key v0.9), the agreement key
-    // in the did:key doc's verificationMethod and referenced from keyAgreement.
-    expect(doc?.verificationMethod).toHaveLength(2);
-    expect(doc?.verificationMethod?.[0]?.id).toBe(`${DID}#${ED_FRAG}`);
-    expect(doc?.verificationMethod?.[0]?.controller).toBe(DID);
-    expect(doc?.verificationMethod?.[0]?.type).toBe("Multikey");
-    expect(doc?.verificationMethod?.[0]?.publicKeyMultibase).toBe(ED_FRAG);
-    expect(doc?.verificationMethod?.[1]?.id).toBe(`${DID}#${X25519_FRAG}`);
-    expect(doc?.verificationMethod?.[1]?.controller).toBe(DID);
-    expect(doc?.verificationMethod?.[1]?.type).toBe("Multikey");
-    expect(doc?.verificationMethod?.[1]?.publicKeyMultibase).toBe(X25519_FRAG);
-    // Every id is unique and each relationship points at the key that
-    // actually holds that capability — the signing key never gains
-    // keyAgreement, the agreement key never gains authentication.
-    const ids = (doc?.verificationMethod ?? []).map((vm) => vm.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(doc?.authentication).toEqual([`${DID}#${ED_FRAG}`]);
-    expect(doc?.assertionMethod).toEqual([`${DID}#${ED_FRAG}`]);
-    expect(doc?.keyAgreement).toEqual([`${DID}#${X25519_FRAG}`]);
+    // One method per record: the did:key's signature method, renamed by the
+    // record's label; authentication and assertionMethod hold it. The X25519
+    // key-agreement key and the other relationships are not copied.
+    expect(result.didDocument).toEqual({
+      id: DID,
+      verificationMethod: [
+        {
+          id: `${DID}#key1`,
+          controller: DID,
+          type: "Multikey",
+          publicKeyMultibase: ED_MULTIBASE,
+        },
+      ],
+      authentication: [`${DID}#key1`],
+      assertionMethod: [`${DID}#key1`],
+    });
   });
 
-  it("returns notFound when no key records exist", async () => {
+  it("names each record's method by its label: #key1, #key2", async () => {
+    const SECOND = "did:key:zQ3shbgnTGcgBpXPdBjDur3ATMDWhS7aPs6FRFkWR19Lb9Zwz";
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ Status: 0 })),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const name = new URL(String(input)).searchParams.get("name");
+        if (name === "_key1._did.danubetech.com") {
+          return Response.json({
+            Status: 0,
+            Answer: [{ name, type: 256, data: DANUBE_HEX }],
+          });
+        }
+        if (name === "_key2._did.danubetech.com") {
+          return Response.json({
+            Status: 0,
+            Answer: [{ name, type: 256, data: `10 1 "${SECOND}"` }],
+          });
+        }
+        return Response.json({ Status: 0 });
+      }),
     );
-    const result = await resolve("did:dns:nokeys.example");
-    expect(result.didResolutionMetadata.error).toBe("notFound");
+    const doc = (await resolve(DID)).didDocument;
+    expect(doc?.verificationMethod?.map((vm) => vm.id)).toEqual([
+      `${DID}#key1`,
+      `${DID}#key2`,
+    ]);
+    expect(doc?.verificationMethod?.[1]?.publicKeyMultibase).toBe(
+      SECOND.slice("did:key:".length),
+    );
+    expect(doc?.authentication).toEqual([`${DID}#key1`, `${DID}#key2`]);
+    expect(doc?.assertionMethod).toEqual([`${DID}#key1`, `${DID}#key2`]);
   });
 
-  it("treats NXDOMAIN as notFound and SERVFAIL as networkError", async () => {
+  it("serves application/did+json: no @context, Multikey methods (owner, 2026-12-15)", async () => {
+    for (const accept of [undefined, "application/did+json"]) {
+      vi.stubGlobal("fetch", danubeDoh());
+      const result = await resolve(DID, accept);
+      expect(result.didResolutionMetadata.error).toBeUndefined();
+      expect(result.didResolutionMetadata.contentType).toBe(
+        "application/did+json",
+      );
+      expect(result.didDocument?.["@context"]).toBeUndefined();
+      expect(
+        result.didDocument?.verificationMethod?.map((vm) => vm.type),
+      ).toEqual(["Multikey"]);
+    }
+  });
+
+  it("refuses application/did+ld+json before any DNS lookup (owner, 2026-12-15)", async () => {
+    const fetchMock = danubeDoh();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolve(DID, "application/did+ld+json");
+    expect(result.didResolutionMetadata.error).toBe(
+      "representationNotSupported",
+    );
+    expect(result.didDocument).toBeNull();
+    expect(result.didDocumentMetadata).toEqual({});
+    expect(fetchMock).not.toHaveBeenCalled();
+    // An invalid DID is still invalidDid first.
+    expect(
+      (await resolve("did:dns:not_a_domain", "application/did+ld+json"))
+        .didResolutionMetadata.error,
+    ).toBe("invalidDid");
+  });
+
+  it("resolves an existing domain without key records to a document with only its id (Read step 4)", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ Status: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolve("did:dns:nokeys.example");
+    expect(result.didResolutionMetadata.error).toBeUndefined();
+    expect(result.didDocument).toEqual({ id: "did:dns:nokeys.example" });
+    // The existence check asks for the domain itself.
+    expect(
+      fetchMock.mock.calls.some((call) =>
+        String((call as unknown[])[0]).includes("name=nokeys.example&type=SOA"),
+      ),
+    ).toBe(true);
+  });
+
+  it("answers notFound only when the domain does not exist (NXDOMAIN), networkError on SERVFAIL", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ Status: 3 })),
@@ -130,9 +207,10 @@ describe("did:dns DIF driver", () => {
         );
       }),
     );
-    expect(
-      (await resolve("did:dns:other.example")).didResolutionMetadata.error,
-    ).toBe("notFound");
+    // The domain exists and has no did:key record: a document with only its id.
+    expect((await resolve("did:dns:other.example")).didDocument).toEqual({
+      id: "did:dns:other.example",
+    });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     expect(

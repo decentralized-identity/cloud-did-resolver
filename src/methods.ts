@@ -122,7 +122,6 @@ export const FEATURED_METHODS: MethodMeta[] = [
   {
     id: "dns",
     glyph: "D",
-    probation: true,
     desc: "Domain keys published as DNS URI records",
     network: "DNS · DoH",
     example: "did:dns:danubetech.com",
@@ -390,6 +389,9 @@ export const LOCAL_DRIVER_METHODS = [
  * against a redundant upstream until the method's match-rate earns graduation
  * (see src/resolvers/verify.ts). Keep in sync with the `probation` tile flags.
  */
+// did:dns graduated on 2026-12-15 (owner): its driver follows the did:dns
+// specification's Read text, where the upstream reference driver follows the
+// example (method ids, relationships, not-found), so the two differ by design.
 export const PROBATION_METHODS: Set<string> = new Set([
   "webvh",
   "plc",
@@ -397,7 +399,6 @@ export const PROBATION_METHODS: Set<string> = new Set([
   "near",
   "jwk",
   "cheqd",
-  "dns",
   "ens",
   "cid",
   "sol",

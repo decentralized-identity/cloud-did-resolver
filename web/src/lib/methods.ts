@@ -99,7 +99,6 @@ export const FEATURED_METHODS: MethodMeta[] = [
     id: "dns",
     name: "did:dns",
     glyph: "D",
-    probation: true,
     desc: "Domain keys published as DNS URI records",
     example: "did:dns:danubetech.com",
   },

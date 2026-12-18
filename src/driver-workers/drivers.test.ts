@@ -792,10 +792,10 @@ describe("Tier 1 driver Workers", () => {
       packageName: "@thisdid/dns-did-resolver",
     });
     expect(body.result.didDocument?.id).toBe(did);
-    // The VM fragment is the did:key's own multibase, matching the Danube Tech
-    // reference driver and the did:dns spec example (not a positional #key1).
+    // The did:dns spec's Read text (owner, 2026-12-15): the method's id is
+    // <did>#<id>, <id> the record name's label (_key1 → key1).
     expect(body.result.didDocument?.verificationMethod?.[0]?.id).toBe(
-      `${did}#z6MkjvBkt8ETnxXGBFPSGgYKb43q7oNHLX8BiYSPcXVG6gY6`,
+      `${did}#key1`,
     );
   });
 
